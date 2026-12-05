@@ -1,3 +1,10 @@
+## [1.78.17](https://github.com/martynvdijke/heat/compare/v1.78.16...v1.78.17) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** update module go.opentelemetry.io/otel/exporters/stdout/stdoutlog to v1 ([#151](https://github.com/martynvdijke/heat/issues/151)) ([88cee18](https://github.com/martynvdijke/heat/commit/88cee18006f510f9167d0121b53e5dd369d38f69))
+
 ## [1.78.16](https://github.com/martynvdijke/heat/compare/v1.78.15...v1.78.16) (2026-12-04)
 
 
