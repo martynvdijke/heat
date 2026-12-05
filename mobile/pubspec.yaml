@@ -1,7 +1,7 @@
 name: heat
 description: Heat racing companion app.
 publish_to: 'none'
-version: 1.78.17+1078017
+version: 1.78.18+1078018
 environment:
   sdk: ^3.13.2
 dependencies:

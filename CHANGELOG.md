@@ -1,3 +1,10 @@
+## [1.78.18](https://github.com/martynvdijke/heat/compare/v1.78.17...v1.78.18) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#152](https://github.com/martynvdijke/heat/issues/152)) ([ba6f2c6](https://github.com/martynvdijke/heat/commit/ba6f2c6e13e05144344c044ef969f2f8d9a610aa))
+
 ## [1.78.17](https://github.com/martynvdijke/heat/compare/v1.78.16...v1.78.17) (2026-12-05)
 
 
