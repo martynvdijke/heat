@@ -131,6 +131,17 @@ type NotificationSettings struct {
 	NotifyWinner    bool   `json:"notify_winner"`
 	NotifyRaceStart bool   `json:"notify_race_start"`
 	NotifyPodium    bool   `json:"notify_podium"`
+
+	// FCM (Firebase Cloud Messaging) is the Android app's push channel. The
+	// Firebase client fields are served to the app at runtime, so no
+	// google-services.json is baked into the build. The service-account JSON is
+	// a server-side secret and is never returned by the settings API.
+	FCMEnabled                bool   `json:"fcm_enabled"`
+	FirebaseProjectID         string `json:"firebase_project_id"`
+	FirebaseAPIKey            string `json:"firebase_api_key"`
+	FirebaseAppID             string `json:"firebase_app_id"`
+	FirebaseMessagingSenderID string `json:"firebase_messaging_sender_id"`
+	FCMServiceAccount         string `json:"fcm_service_account"`
 }
 
 type AdminUser struct {

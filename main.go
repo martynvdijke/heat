@@ -375,6 +375,13 @@ func main() {
 
 	r.GET("/api/racers", h.GetRacers)
 
+	// Push notifications. The Firebase client options are public because they
+	// contain no secrets; device registration needs one of the app's login
+	// credentials (admin session, racer session or player token).
+	r.GET("/api/push/config", h.GetPushConfig)
+	r.POST("/api/push/devices", middleware.CSRFMiddleware(), middleware.DeviceAuthMiddleware(server), h.RegisterPushDevice)
+	r.DELETE("/api/push/devices", middleware.CSRFMiddleware(), middleware.DeviceAuthMiddleware(server), h.DeletePushDevice)
+
 	// Public read of the telemetry endpoint so mobile clients can configure
 	// OTLP at runtime. Writing the settings stays admin-only.
 	r.GET("/api/otel-settings", h.GetOTelSettings)

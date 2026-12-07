@@ -9,6 +9,7 @@ import '../models/season.dart';
 import '../models/round_snapshot.dart';
 import '../models/racer_stats.dart';
 import '../models/upgrade.dart';
+import '../src/notifications/push_config.dart';
 
 class ApiClient {
   final Dio dio;
@@ -462,13 +463,70 @@ class ApiClient {
     }
   }
 
+  // Push notifications
+
+  /// The Firebase client options for this server. Servers without push answer
+  /// `enabled: false`, which is not an error.
+  Future<PushConfig> fetchPushConfig() async {
+    final res = await dio.get(
+      '$_base/api/push/config',
+      options: Options(validateStatus: (_) => true),
+    );
+    if (res.statusCode != 200) {
+      throw Exception(_errorMessage(res, 'Could not read push configuration'));
+    }
+    final data = res.data is Map
+        ? Map<String, dynamic>.from(res.data as Map)
+        : <String, dynamic>{};
+    return PushConfig.fromJson(data);
+  }
+
+  /// Registers (or refreshes) this device's FCM token.
+  Future<void> registerPushDevice({
+    required String token,
+    required String platform,
+    required String deviceName,
+    required String appVersion,
+  }) async {
+    final res = await dio.post(
+      '$_base/api/push/devices',
+      data: {
+        'token': token,
+        'platform': platform,
+        'device_name': deviceName,
+        'app_version': appVersion,
+      },
+      options: Options(
+        headers: _authHeaders(mutating: true),
+        validateStatus: (_) => true,
+      ),
+    );
+    if (res.statusCode != 200) {
+      throw Exception(_errorMessage(res, 'Could not register this device'));
+    }
+  }
+
+  /// Forgets a token, so the device stops receiving alerts.
+  Future<void> unregisterPushDevice(String token) async {
+    final res = await dio.delete(
+      '$_base/api/push/devices',
+      data: {'token': token},
+      options: Options(
+        headers: _authHeaders(mutating: true),
+        validateStatus: (_) => true,
+      ),
+    );
+    if (res.statusCode != 200) {
+      throw Exception(_errorMessage(res, 'Could not remove this device'));
+    }
+  }
+
   String _errorMessage(Response res, String fallback) {
     final data = res.data;
     if (data is Map && data['error'] is String) return data['error'] as String;
     return '$fallback (HTTP ${res.statusCode})';
   }
 }
-
 class XFileLike {
   final List<int> bytes;
   final String name;

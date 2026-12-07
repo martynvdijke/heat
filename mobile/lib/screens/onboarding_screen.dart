@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/app_theme.dart';
 import '../providers/session_providers.dart';
+import '../providers/push_providers.dart';
 import '../services/session_store.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
@@ -83,11 +86,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     setState(() { _oidcEnabled = enabled; _checking = false; });
   }
 
+  /// Enables Android push after a successful sign-in. Best effort: a server
+  /// without FCM configuration, or a denied permission, never affects login.
+  Future<void> _enablePush() async {
+    try {
+      await ref.read(pushServiceProvider).enable();
+    } catch (e) {
+      debugPrint('Push could not be enabled: $e');
+    }
+  }
+
   Future<void> _loginDirector() async {
     setState(() { _checking = true; _status = null; });
     try {
       await _persistBase();
       await ref.read(apiClientProvider).loginRaceDirector(_userCtrl.text.trim(), _passCtrl.text);
+      unawaited(_enablePush());
       if (mounted) Navigator.of(context).pushReplacementNamed('/home');
     } catch (e) {
       if (mounted) setState(() => _status = 'Login failed: $e');
@@ -102,6 +116,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     try {
       await _persistBase();
       await ref.read(apiClientProvider).loginPlayer(_selectedRacerId!, 'android');
+      unawaited(_enablePush());
       if (mounted) Navigator.of(context).pushReplacementNamed('/home');
     } catch (e) {
       if (mounted) setState(() => _status = 'Player login failed: $e');
@@ -120,6 +135,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       final rid = (data['racer_id'] as num).toInt();
       final rname = data['racer_name'] as String;
       await ref.read(sessionStoreProvider).setPlayerToken(t, rid, rname);
+      unawaited(_enablePush());
       if (mounted) Navigator.of(context).pushReplacementNamed('/home');
     } catch (e) {
       if (mounted) setState(() => _status = 'Invalid token: $e');
@@ -179,6 +195,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               throw Exception('Server returned an empty session');
             }
             await store.setSessionCookie(session);
+            unawaited(_enablePush());
             if (mounted) Navigator.of(context).pushReplacementNamed('/home');
             return;
           case 'error':

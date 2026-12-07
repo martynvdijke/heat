@@ -299,6 +299,33 @@ func Init(s *app.Server) {
 	srv.DB.Exec("CREATE INDEX IF NOT EXISTS idx_assets_track_id ON assets(track_id)")
 	srv.DB.Exec("CREATE INDEX IF NOT EXISTS idx_assets_created_at ON assets(created_at)")
 
+	// FCM push channel: the client Firebase configuration and the server-side
+	// service account live on the existing single-row notification settings.
+	// The ALTERs are idempotent so databases created before the column keep
+	// working; ent/schema is the source of truth for fresh databases.
+	srv.DB.Exec("ALTER TABLE notification_settings ADD COLUMN fcm_enabled INTEGER NOT NULL DEFAULT 0")
+	srv.DB.Exec("ALTER TABLE notification_settings ADD COLUMN firebase_project_id TEXT NOT NULL DEFAULT ''")
+	srv.DB.Exec("ALTER TABLE notification_settings ADD COLUMN firebase_api_key TEXT NOT NULL DEFAULT ''")
+	srv.DB.Exec("ALTER TABLE notification_settings ADD COLUMN firebase_app_id TEXT NOT NULL DEFAULT ''")
+	srv.DB.Exec("ALTER TABLE notification_settings ADD COLUMN firebase_messaging_sender_id TEXT NOT NULL DEFAULT ''")
+	srv.DB.Exec("ALTER TABLE notification_settings ADD COLUMN fcm_service_account TEXT NOT NULL DEFAULT ''")
+
+	// FCM registration tokens registered by the mobile app. A token is unique;
+	// registering it again refreshes the row. active=0 marks a token FCM
+	// reported as unregistered so the next real registration revives it.
+	srv.DB.Exec(`CREATE TABLE IF NOT EXISTS push_devices (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		token TEXT UNIQUE NOT NULL,
+		platform TEXT NOT NULL DEFAULT 'android',
+		device_name TEXT NOT NULL DEFAULT '',
+		app_version TEXT NOT NULL DEFAULT '',
+		racer_id INTEGER NOT NULL DEFAULT 0,
+		active INTEGER NOT NULL DEFAULT 1,
+		created_at TEXT NOT NULL DEFAULT (datetime('now')),
+		updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+	)`)
+	srv.DB.Exec("CREATE INDEX IF NOT EXISTS idx_push_devices_active ON push_devices(active)")
+
 	var count int
 	srv.DB.QueryRow("SELECT COUNT(*) FROM racers").Scan(&count)
 	if count == 0 {

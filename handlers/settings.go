@@ -81,15 +81,31 @@ func (h *Handler) SaveAISettings(c *gin.Context) {
 // @Router /api/notification-settings [get]
 func (h *Handler) GetNotificationSettings(c *gin.Context) {
 	var s models.NotificationSettings
-	err := h.S.DB.QueryRow("SELECT id, COALESCE(gotify_url, ''), COALESCE(gotify_token, ''), COALESCE(notify_winner, 0), COALESCE(notify_race_start, 0), COALESCE(notify_podium, 0) FROM notification_settings WHERE id = 1").
-		Scan(&s.ID, &s.GotiFyURL, &s.GotiFyToken, &s.NotifyWinner, &s.NotifyRaceStart, &s.NotifyPodium)
+	err := h.S.DB.QueryRow("SELECT id, COALESCE(gotify_url, ''), COALESCE(gotify_token, ''), COALESCE(notify_winner, 0), COALESCE(notify_race_start, 0), COALESCE(notify_podium, 0), COALESCE(fcm_enabled, 0), COALESCE(firebase_project_id, ''), COALESCE(firebase_api_key, ''), COALESCE(firebase_app_id, ''), COALESCE(firebase_messaging_sender_id, ''), COALESCE(fcm_service_account, '') FROM notification_settings WHERE id = 1").
+		Scan(&s.ID, &s.GotiFyURL, &s.GotiFyToken, &s.NotifyWinner, &s.NotifyRaceStart, &s.NotifyPodium,
+			&s.FCMEnabled, &s.FirebaseProjectID, &s.FirebaseAPIKey, &s.FirebaseAppID, &s.FirebaseMessagingSenderID, &s.FCMServiceAccount)
 	if err != nil {
 		s = models.NotificationSettings{ID: 1, NotifyWinner: true, NotifyRaceStart: false, NotifyPodium: false}
 	}
 	hasToken := s.GotiFyToken != ""
+	hasServiceAccount := s.FCMServiceAccount != ""
 	s.GotiFyToken = ""
-	h.S.Log.Debugf("notification", "GetNotificationSettings: url=%q notify_winner=%v", s.GotiFyURL, s.NotifyWinner)
-	c.JSON(http.StatusOK, gin.H{"id": s.ID, "gotify_url": s.GotiFyURL, "has_gotify_token": hasToken, "notify_winner": s.NotifyWinner, "notify_race_start": s.NotifyRaceStart, "notify_podium": s.NotifyPodium})
+	s.FCMServiceAccount = ""
+	h.S.Log.Debugf("notification", "GetNotificationSettings: url=%q notify_winner=%v fcm_enabled=%v", s.GotiFyURL, s.NotifyWinner, s.FCMEnabled)
+	c.JSON(http.StatusOK, gin.H{
+		"id":                           s.ID,
+		"gotify_url":                   s.GotiFyURL,
+		"has_gotify_token":             hasToken,
+		"notify_winner":                s.NotifyWinner,
+		"notify_race_start":            s.NotifyRaceStart,
+		"notify_podium":                s.NotifyPodium,
+		"fcm_enabled":                  s.FCMEnabled,
+		"firebase_project_id":          s.FirebaseProjectID,
+		"firebase_api_key":             s.FirebaseAPIKey,
+		"firebase_app_id":              s.FirebaseAppID,
+		"firebase_messaging_sender_id": s.FirebaseMessagingSenderID,
+		"has_fcm_service_account":      hasServiceAccount,
+	})
 }
 
 // @Summary Save notification settings
@@ -119,15 +135,23 @@ func (h *Handler) SaveNotificationSettings(c *gin.Context) {
 		h.S.DB.QueryRow("SELECT COALESCE(gotify_token, '') FROM notification_settings WHERE id = 1").Scan(&existingToken)
 		s.GotiFyToken = existingToken
 	}
+	// The service account is write-only in the UI; an empty value keeps the
+	// stored credential, exactly like the Gotify token.
+	if s.FCMServiceAccount == "" {
+		var existingAccount string
+		h.S.DB.QueryRow("SELECT COALESCE(fcm_service_account, '') FROM notification_settings WHERE id = 1").Scan(&existingAccount)
+		s.FCMServiceAccount = existingAccount
+	}
 
-	_, err := h.S.DB.Exec(`INSERT OR REPLACE INTO notification_settings (id, gotify_url, gotify_token, notify_winner, notify_race_start, notify_podium) VALUES (1, ?, ?, ?, ?, ?)`,
-		s.GotiFyURL, s.GotiFyToken, db.BoolToInt(s.NotifyWinner), db.BoolToInt(s.NotifyRaceStart), db.BoolToInt(s.NotifyPodium))
+	_, err := h.S.DB.Exec(`INSERT OR REPLACE INTO notification_settings (id, gotify_url, gotify_token, notify_winner, notify_race_start, notify_podium, fcm_enabled, firebase_project_id, firebase_api_key, firebase_app_id, firebase_messaging_sender_id, fcm_service_account) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		s.GotiFyURL, s.GotiFyToken, db.BoolToInt(s.NotifyWinner), db.BoolToInt(s.NotifyRaceStart), db.BoolToInt(s.NotifyPodium),
+		db.BoolToInt(s.FCMEnabled), s.FirebaseProjectID, s.FirebaseAPIKey, s.FirebaseAppID, s.FirebaseMessagingSenderID, s.FCMServiceAccount)
 	if err != nil {
 		h.S.Log.Errorf("notification", "SaveNotificationSettings: DB error: %v", err)
 		internalError(c, err)
 		return
 	}
-	h.S.Log.Infof("notification", "Notification settings saved: url=%q winner=%v podium=%v race_start=%v", s.GotiFyURL, s.NotifyWinner, s.NotifyPodium, s.NotifyRaceStart)
+	h.S.Log.Infof("notification", "Notification settings saved: url=%q winner=%v podium=%v race_start=%v fcm_enabled=%v", s.GotiFyURL, s.NotifyWinner, s.NotifyPodium, s.NotifyRaceStart, s.FCMEnabled)
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 

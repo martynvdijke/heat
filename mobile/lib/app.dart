@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,6 +8,8 @@ import 'src/telemetry/telemetry.dart';
 import 'theme/app_theme.dart';
 import 'services/session_store.dart';
 import 'providers/session_providers.dart';
+import 'providers/push_providers.dart';
+import 'src/notifications/push_service.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/hud_screen.dart';
@@ -19,6 +22,11 @@ class HeatApp extends ConsumerWidget {
   final SharedPreferences prefs;
   const HeatApp({super.key, required this.prefs});
 
+  /// One messenger key for the whole app, so a push that arrives while the app
+  /// is open can show a banner above whatever screen is visible.
+  static final GlobalKey<ScaffoldMessengerState> messengerKey =
+      GlobalKey<ScaffoldMessengerState>();
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final store = SessionStore(prefs);
@@ -26,26 +34,90 @@ class HeatApp extends ConsumerWidget {
     final authed = store.isRaceDirector || store.isPlayer;
     return ProviderScope(
       overrides: [sessionStoreProvider.overrideWithValue(store)],
-      child: _TelemetryBootstrap(
-        baseUrl: store.baseUrl,
-        child: MaterialApp(
-          title: 'Heat',
-          theme: AppTheme.dark,
-          debugShowCheckedModeBanner: false,
-          initialRoute: (hasBase && authed) ? '/home' : '/onboarding',
-          routes: {
-            '/onboarding': (_) => const OnboardingScreen(),
-            '/home': (_) => const HomeScreen(),
-            '/hud': (_) => const HudScreen(),
-            '/snapshot': (_) => const SnapshotScreen(),
-            '/standings': (_) => const StandingsScreen(),
-            '/upgrades': (_) => const UpgradesScreen(),
-            '/settings': (_) => const SettingsScreen(),
-          },
+      child: _PushBootstrap(
+        child: _TelemetryBootstrap(
+          baseUrl: store.baseUrl,
+          child: MaterialApp(
+            title: 'Heat',
+            theme: AppTheme.dark,
+            debugShowCheckedModeBanner: false,
+            scaffoldMessengerKey: messengerKey,
+            initialRoute: (hasBase && authed) ? '/home' : '/onboarding',
+            routes: {
+              '/onboarding': (_) => const OnboardingScreen(),
+              '/home': (_) => const HomeScreen(),
+              '/hud': (_) => const HudScreen(),
+              '/snapshot': (_) => const SnapshotScreen(),
+              '/standings': (_) => const StandingsScreen(),
+              '/upgrades': (_) => const UpgradesScreen(),
+              '/settings': (_) => const SettingsScreen(),
+            },
+          ),
         ),
       ),
     );
   }
+}
+
+/// Restores Firebase for a device that already had notifications on, and shows
+/// foreground messages as an in-app banner. It never blocks startup and never
+/// throws when the server has no push configuration.
+class _PushBootstrap extends ConsumerStatefulWidget {
+  const _PushBootstrap({required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_PushBootstrap> createState() => _PushBootstrapState();
+}
+
+class _PushBootstrapState extends ConsumerState<_PushBootstrap> {
+  StreamSubscription<RemoteMessage>? _foreground;
+
+  @override
+  void initState() {
+    super.initState();
+    final service = ref.read(pushServiceProvider);
+    // Subscribed up front: the stream stays silent until Firebase starts, so a
+    // login that happens later in the session is still displayed in-app.
+    _foreground = service.foregroundMessages.listen(_showBanner);
+    unawaited(_restore(service));
+  }
+
+  Future<void> _restore(PushService service) async {
+    final store = ref.read(sessionStoreProvider);
+    if (!store.isRaceDirector && !store.isPlayer) return;
+    await service.prepare();
+  }
+
+  void _showBanner(RemoteMessage message) {
+    final notification = message.notification;
+    final title = notification?.title ?? '';
+    final body = notification?.body ?? '';
+    if (title.isEmpty && body.isEmpty) return;
+    HeatApp.messengerKey.currentState?.showSnackBar(
+      SnackBar(
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (title.isNotEmpty)
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            if (body.isNotEmpty) Text(body),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _foreground?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Kicks off telemetry once, without blocking the first frame and without

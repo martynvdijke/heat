@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../providers/session_providers.dart';
+import '../providers/push_providers.dart';
 import '../theme/app_theme.dart';
 
 /// Settings, legal links and the two self-service account deletion paths.
@@ -154,6 +155,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _signOut() async {
+    // Unregister this device before the credentials that authorise the call
+    // are cleared.
+    await ref.read(pushServiceProvider).disable();
     await ref.read(apiClientProvider).logout();
     if (!mounted) return;
     Navigator.pushNamedAndRemoveUntil(context, '/onboarding', (_) => false);

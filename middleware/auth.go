@@ -53,3 +53,55 @@ func AuthMiddleware(s *app.Server) gin.HandlerFunc {
 		c.Next()
 	}
 }
+
+// DeviceAuthMiddleware authenticates a mobile push-device registration. The
+// mobile app lets both race directors (admin session) and racers/players
+// (racer session or X-Player-Token) sign in, and either may register a device.
+// When the credential resolves to a racer, racer_id is put on the context so
+// the token can be attributed.
+func DeviceAuthMiddleware(s *app.Server) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		// Admin session cookie (race director).
+		for _, cookie := range c.Request.Cookies() {
+			if cookie.Name != "session" || cookie.Value == "" {
+				continue
+			}
+			s.SessionStoreMu.RLock()
+			info, ok := s.SessionStore[cookie.Value]
+			s.SessionStoreMu.RUnlock()
+			if ok && time.Now().Unix() <= info.Expiry && app.SameClientIP(info.IP, c.ClientIP()) {
+				c.Next()
+				return
+			}
+			break
+		}
+
+		// Racer website session.
+		for _, cookie := range c.Request.Cookies() {
+			if cookie.Name != app.RacerSessionCookie || cookie.Value == "" {
+				continue
+			}
+			s.RacerSessionsMu.RLock()
+			info, ok := s.RacerSessions[cookie.Value]
+			s.RacerSessionsMu.RUnlock()
+			if ok && time.Now().Unix() <= info.Expiry {
+				c.Set("racer_id", info.RacerID)
+				c.Next()
+				return
+			}
+			break
+		}
+
+		// Player token issued to the app.
+		if playerToken := c.GetHeader("X-Player-Token"); playerToken != "" && s.DB != nil {
+			var racerID int
+			if err := s.DB.QueryRow("SELECT racer_id FROM player_sessions WHERE token = ?", playerToken).Scan(&racerID); err == nil && racerID > 0 {
+				c.Set("racer_id", racerID)
+				c.Next()
+				return
+			}
+		}
+
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+	}
+}

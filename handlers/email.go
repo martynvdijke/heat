@@ -281,25 +281,32 @@ func (h *Handler) TestNotification(c *gin.Context) {
 	h.S.DB.QueryRow("SELECT COALESCE(gotify_url, ''), COALESCE(gotify_token, '') FROM notification_settings WHERE id = 1").
 		Scan(&s.GotiFyURL, &s.GotiFyToken)
 
-	if s.GotiFyURL == "" {
-		h.S.Log.Errorf("notification", "TestNotification: Gotify URL not configured")
-		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "Gotify URL not configured"})
-		return
-	}
-	if s.GotiFyToken == "" {
-		h.S.Log.Errorf("notification", "TestNotification: Gotify token not configured")
-		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "Gotify token not configured"})
+	gotifyConfigured := s.GotiFyURL != "" && s.GotiFyToken != ""
+	fcm := h.loadFCM()
+	fcmConfigured := fcm.sendConfigured()
+
+	if !gotifyConfigured && !fcmConfigured {
+		h.S.Log.Errorf("notification", "TestNotification: no notification channel configured")
+		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "No notification channel configured (Gotify or FCM)"})
 		return
 	}
 
-	err := sendGotifyNotification("Test Notification", "This is a test notification from HEAT", s.GotiFyURL, s.GotiFyToken)
-	if err != nil {
-		h.S.Log.Errorf("notification", "TestNotification failed: %v", err)
-		internalError(c, err)
-		return
+	if gotifyConfigured {
+		if err := sendGotifyNotification("Test Notification", "This is a test notification from HEAT", s.GotiFyURL, s.GotiFyToken); err != nil {
+			h.S.Log.Errorf("notification", "TestNotification: Gotify failed: %v", err)
+			internalError(c, err)
+			return
+		}
+		h.S.Log.Infof("notification", "Test notification sent to %s", s.GotiFyURL)
+	}
+	if fcmConfigured {
+		if _, err := h.SendTestPush(); err != nil {
+			h.S.Log.Errorf("notification", "TestNotification: FCM failed: %v", err)
+			internalError(c, err)
+			return
+		}
 	}
 
-	h.S.Log.Infof("notification", "Test notification sent to %s", s.GotiFyURL)
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
@@ -311,6 +318,9 @@ func (h *Handler) NotifyRaceWinner(winnerName, trackName string) {
 	if s.NotifyWinner && s.GotiFyURL != "" {
 		go sendGotifyNotification("Race Winner!", winnerName+" wins at "+trackName, s.GotiFyURL, s.GotiFyToken)
 	}
+	if s.NotifyWinner {
+		go h.SendPushNotification("Race Winner!", winnerName+" wins at "+trackName, map[string]string{"type": "race_winner", "track": trackName})
+	}
 }
 
 func (h *Handler) NotifyRacePodium(first, second, third, trackName string) {
@@ -320,6 +330,9 @@ func (h *Handler) NotifyRacePodium(first, second, third, trackName string) {
 
 	if s.NotifyPodium && s.GotiFyURL != "" {
 		go sendGotifyNotification("Podium Result", "Podium at "+trackName+": 1. "+first+" 2. "+second+" 3. "+third, s.GotiFyURL, s.GotiFyToken)
+	}
+	if s.NotifyPodium {
+		go h.SendPushNotification("Podium Result", "Podium at "+trackName+": 1. "+first+" 2. "+second+" 3. "+third, map[string]string{"type": "podium", "track": trackName})
 	}
 }
 

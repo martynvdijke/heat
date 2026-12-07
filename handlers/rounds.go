@@ -749,6 +749,9 @@ func (h *Handler) FinalizeRound(c *gin.Context) {
 		// Send email notifications asynchronously
 		go h.SendRoundEmail(raceName, raceDate, emailScores)
 
+		// Push the finalized results to Android devices (non-blocking).
+		go h.SendRoundPush(raceName)
+
 		// Push the finalized results to Telegram subscribers (non-blocking).
 		h.enqueueTelegram(models.TelegramEvent{Kind: "round_final"})
 	}

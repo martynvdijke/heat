@@ -87,6 +87,48 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="row mt-3">
+                            <div class="col-lg-8">
+                                <div class="card">
+                                    <div class="card-header"><i class="fa-solid fa-mobile-screen-button me-2 text-danger"></i>Firebase Cloud Messaging (Android push)</div>
+                                    <div class="card-body">
+                                        <form id="fcm-form">
+                                            <div class="form-check form-switch mb-3">
+                                                <input class="form-check-input" type="checkbox" id="fcm-enabled">
+                                                <label class="form-check-label" for="fcm-enabled">
+                                                    <i class="fa-solid fa-paper-plane me-1 text-success"></i> Enable Android push notifications
+                                                </label>
+                                            </div>
+                                            <p class="small text-muted">The four Firebase app values below are handed to the mobile app at runtime, so no <code>google-services.json</code> is baked into the build. The service account is used only by this server to send messages and is never returned by the API.</p>
+                                            <div class="row">
+                                                <div class="col-md-6 mb-3">
+                                                    <label class="form-label small fw-bold">Firebase project ID</label>
+                                                    <input type="text" class="form-control" id="firebase-project-id" placeholder="heat-prod">
+                                                </div>
+                                                <div class="col-md-6 mb-3">
+                                                    <label class="form-label small fw-bold">Firebase messaging sender ID</label>
+                                                    <input type="text" class="form-control" id="firebase-messaging-sender-id" placeholder="1234567890">
+                                                </div>
+                                                <div class="col-md-6 mb-3">
+                                                    <label class="form-label small fw-bold">Firebase API key</label>
+                                                    <input type="text" class="form-control" id="firebase-api-key" placeholder="AIza...">
+                                                </div>
+                                                <div class="col-md-6 mb-3">
+                                                    <label class="form-label small fw-bold">Firebase app ID</label>
+                                                    <input type="text" class="form-control" id="firebase-app-id" placeholder="1:1234567890:android:abc123">
+                                                </div>
+                                            </div>
+                                            <div class="mb-3">
+                                                <label class="form-label small fw-bold">Service account JSON <span class="text-muted">(write-only)</span></label>
+                                                <textarea class="form-control font-monospace" id="fcm-service-account" rows="4" placeholder="Stored — leave blank to keep" autocomplete="off"></textarea>
+                                                <div class="form-text" id="fcm-service-account-hint">Paste the whole service-account JSON file. Leave blank to keep the stored credential.</div>
+                                            </div>
+                                            <button type="submit" class="btn btn-primary">Save FCM Settings</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                     <div class="tab-pane fade" id="email-pane">
                         <div class="row">

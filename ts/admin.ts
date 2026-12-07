@@ -492,7 +492,32 @@ async function loadNotificationSettings(): Promise<void> {    try {
         (document.getElementById('notify-winner') as HTMLInputElement).checked = data.notify_winner;
         (document.getElementById('notify-podium') as HTMLInputElement).checked = data.notify_podium;
         (document.getElementById('notify-race-start') as HTMLInputElement).checked = data.notify_race_start;
+        // FCM: the service account is write-only, so it is never filled back in.
+        (document.getElementById('fcm-enabled') as HTMLInputElement).checked = !!data.fcm_enabled;
+        (document.getElementById('firebase-project-id') as HTMLInputElement).value = data.firebase_project_id || '';
+        (document.getElementById('firebase-api-key') as HTMLInputElement).value = data.firebase_api_key || '';
+        (document.getElementById('firebase-app-id') as HTMLInputElement).value = data.firebase_app_id || '';
+        (document.getElementById('firebase-messaging-sender-id') as HTMLInputElement).value = data.firebase_messaging_sender_id || '';
+        (document.getElementById('fcm-service-account') as HTMLTextAreaElement).value = '';
+        const hint = document.getElementById('fcm-service-account-hint');
+        if (hint) {
+            hint.textContent = data.has_fcm_service_account
+                ? 'A service account is configured. Leave blank to keep it.'
+                : 'Paste the whole service-account JSON file.';
+        }
     } catch (e) { console.error('Failed to load notification settings', e); }
+}
+
+/// Reads the FCM fields shared by the toggle and the form.
+function fcmFormData(): Record<string, unknown> {
+    return {
+        fcm_enabled: (document.getElementById('fcm-enabled') as HTMLInputElement).checked,
+        firebase_project_id: (document.getElementById('firebase-project-id') as HTMLInputElement).value,
+        firebase_api_key: (document.getElementById('firebase-api-key') as HTMLInputElement).value,
+        firebase_app_id: (document.getElementById('firebase-app-id') as HTMLInputElement).value,
+        firebase_messaging_sender_id: (document.getElementById('firebase-messaging-sender-id') as HTMLInputElement).value,
+        fcm_service_account: (document.getElementById('fcm-service-account') as HTMLTextAreaElement).value
+    };
 }
 
 async function saveNotifyToggle(): Promise<void> {
@@ -502,7 +527,8 @@ async function saveNotifyToggle(): Promise<void> {
             gotify_token: (document.getElementById('gotify-token') as HTMLInputElement).value,
             notify_winner: (document.getElementById('notify-winner') as HTMLInputElement).checked,
             notify_podium: (document.getElementById('notify-podium') as HTMLInputElement).checked,
-            notify_race_start: (document.getElementById('notify-race-start') as HTMLInputElement).checked
+            notify_race_start: (document.getElementById('notify-race-start') as HTMLInputElement).checked,
+            ...fcmFormData()
         };
         const res = await fetch('/api/notification-settings', {
             method: 'POST',
@@ -1548,7 +1574,8 @@ document.body.addEventListener('submit', async (e: SubmitEvent) => {
             gotify_token: (document.getElementById('gotify-token') as HTMLInputElement).value,
             notify_winner: (document.getElementById('notify-winner') as HTMLInputElement).checked,
             notify_podium: (document.getElementById('notify-podium') as HTMLInputElement).checked,
-            notify_race_start: (document.getElementById('notify-race-start') as HTMLInputElement).checked
+            notify_race_start: (document.getElementById('notify-race-start') as HTMLInputElement).checked,
+            ...fcmFormData()
         };
         const res = await fetch('/api/notification-settings', {
             method: 'POST',
@@ -1560,6 +1587,20 @@ document.body.addEventListener('submit', async (e: SubmitEvent) => {
         } else {
             const err = await res.text();
             showToast('Failed to save notification: ' + err, 'error');
+        }
+    } else if (formId === 'fcm-form') {
+        e.preventDefault();
+        const res = await fetch('/api/notification-settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(fcmFormData())
+        });
+        if (res.ok) {
+            showToast('FCM settings saved!', 'success');
+            loadNotificationSettings();
+        } else {
+            const err = await res.text();
+            showToast('Failed to save FCM settings: ' + err, 'error');
         }
     } else if (formId === 'umami-form') {
         e.preventDefault();
@@ -2241,4 +2282,3 @@ async function loadSeasonRounds(seasonId: string): Promise<void> {
 (window as any).renderRacerList = renderRacerList;
 (window as any).renderTrackList = renderTrackList;
 init();
-
