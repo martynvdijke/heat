@@ -1,3 +1,10 @@
+# [1.80.0](https://github.com/martynvdijke/heat/compare/v1.79.0...v1.80.0) (2026-12-07)
+
+
+### Features
+
+* **trmnl:** polish plugin metadata and layout ([b20f216](https://github.com/martynvdijke/heat/commit/b20f216453dc4f0b0c01971ffb5955a42d3bab1f))
+
 # [1.79.0](https://github.com/martynvdijke/heat/compare/v1.78.18...v1.79.0) (2026-12-07)
 
 
