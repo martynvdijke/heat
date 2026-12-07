@@ -39,9 +39,9 @@ custom_fields:
   help_text: 'Enter the full URL of your Heat instance, e.g. <a href="https://heat.vandijke.xyz">https://heat.vandijke.xyz</a>'
 - keyname: bio
   name: About This Plugin
-  category: entertainment
+  category: games
   field_type: author_bio
-  description: I am running a heat board game tournament with friends, this pulls the stats into my trmnl.
+  description: "Follow a Heat: Pedal to the Metal championship from the wall. The plugin shows the latest race results, current standings, and season progress pulled from a self-hosted Heat stats service. Layouts adapt to full, half, and quadrant screens, so it works as a centrepiece or a small side panel. It is aimed at board game groups running a multi-race season who want results visible during game night without keeping score on paper."
   github_url: https://github.com/martynvdijke/heat
   learn_more_url: https://github.com/martynvdijke/heat
   email_address: martyn@vandijke.xyz
