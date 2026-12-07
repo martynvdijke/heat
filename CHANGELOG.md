@@ -1,3 +1,10 @@
+# [1.79.0](https://github.com/martynvdijke/heat/compare/v1.78.18...v1.79.0) (2026-12-07)
+
+
+### Features
+
+* **notifications:** enable Firebase Cloud Messaging ([60870d7](https://github.com/martynvdijke/heat/commit/60870d7639d82a7afcfdd011c174f12900e872b0))
+
 ## [1.78.18](https://github.com/martynvdijke/heat/compare/v1.78.17...v1.78.18) (2026-12-05)
 
 
