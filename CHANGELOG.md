@@ -1,3 +1,10 @@
+## [1.80.4](https://github.com/martynvdijke/heat/compare/v1.80.3...v1.80.4) (2026-12-10)
+
+
+### Bug Fixes
+
+* **auth:** keep login across restarts and offline starts ([7e67736](https://github.com/martynvdijke/heat/commit/7e6773675cb86a49a431741f0e8d0cea3f182c1c))
+
 ## [1.80.3](https://github.com/martynvdijke/heat/compare/v1.80.2...v1.80.3) (2026-12-10)
 
 
