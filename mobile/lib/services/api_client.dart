@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -15,6 +16,10 @@ class ApiClient {
   final Dio dio;
   final SessionStore store;
 
+  /// Invoked when an authenticated request is rejected with HTTP 401. The app
+  /// wires this to clear the session and return to onboarding.
+  void Function()? onUnauthorized;
+
   ApiClient({required this.store, Dio? dioOverride})
     : dio =
           dioOverride ??
@@ -23,7 +28,39 @@ class ApiClient {
               connectTimeout: const Duration(seconds: 5),
               receiveTimeout: const Duration(seconds: 10),
             ),
+          ) {
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onResponse: (response, handler) {
+          _notifyIfUnauthorized(response.requestOptions, response.statusCode);
+          handler.next(response);
+        },
+        onError: (error, handler) {
+          _notifyIfUnauthorized(
+            error.requestOptions,
+            error.response?.statusCode,
           );
+          handler.next(error);
+        },
+      ),
+    );
+  }
+
+  /// Login endpoints answer 401 for bad credentials, and token validation is
+  /// handled by its caller (onboarding shows an error; startup clears auth).
+  /// Neither is an expired session that should trigger the global sign-out.
+  static bool _isCredentialEndpoint(String path) =>
+      path.endsWith('/api/login') ||
+      path.endsWith('/api/player/login') ||
+      path.endsWith('/api/player/validate');
+
+  void _notifyIfUnauthorized(RequestOptions options, int? statusCode) {
+    if (statusCode != 401) return;
+    if (_isCredentialEndpoint(options.path)) return;
+    final callback = onUnauthorized;
+    if (callback == null) return;
+    unawaited(Future.sync(callback).catchError((Object _) {}));
+  }
 
   String get _base => store.baseUrl ?? '';
 
@@ -46,19 +83,31 @@ class ApiClient {
     return h;
   }
 
+  /// Pulls the session value out of a `Set-Cookie` header without assuming a
+  /// particular token format (only that the value is non-empty).
+  static String? _sessionFromSetCookie(String header) {
+    final m = RegExp(r'(?:^|[\s;,])session=([^;,\s]+)').firstMatch(header);
+    if (m == null) return null;
+    var value = m.group(1)!;
+    if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+      value = value.substring(1, value.length - 1);
+    }
+    return value.isEmpty ? null : value;
+  }
+
   String? _extractSessionCookie(Response r) {
-    final setCookies =
-        r.headers.map['set-cookie'] ?? r.headers.map['Set-Cookie'] ?? [];
-    for (final c in setCookies) {
-      final m = RegExp(r'session=([0-9a-fA-F]{64})').firstMatch(c);
-      if (m != null) return m.group(1);
+    for (final c in r.headers.map['set-cookie'] ??
+        r.headers.map['Set-Cookie'] ??
+        const <String>[]) {
+      final value = _sessionFromSetCookie(c);
+      if (value != null) return value;
     }
     // also try dio headers case-insensitive
     for (final e in r.headers.map.entries) {
       if (e.key.toLowerCase() == 'set-cookie') {
         for (final c in e.value) {
-          final m = RegExp(r'session=([0-9a-fA-F]{64})').firstMatch(c);
-          if (m != null) return m.group(1);
+          final value = _sessionFromSetCookie(c);
+          if (value != null) return value;
         }
       }
     }
@@ -165,6 +214,38 @@ class ApiClient {
       options: Options(headers: {'X-Player-Token': token}),
     );
     return res.data as Map<String, dynamic>;
+  }
+
+  /// Cheaply checks the stored credentials against the server at startup.
+  ///
+  /// Returns `false` only when the server explicitly rejects them with 401,
+  /// `null` when the server could not be reached (stay offline-tolerant), and
+  /// `true` for any other answer.
+  Future<bool?> validateStoredSession() async {
+    if (!store.isRaceDirector && !store.isPlayer) return true;
+    try {
+      final Response res;
+      if (store.isPlayer) {
+        res = await dio.get(
+          '$_base/api/player/validate',
+          options: Options(
+            headers: {'X-Player-Token': store.playerToken!},
+            validateStatus: (_) => true,
+          ),
+        );
+      } else {
+        res = await dio.get(
+          '$_base/api/me',
+          options: Options(
+            headers: _authHeaders(),
+            validateStatus: (_) => true,
+          ),
+        );
+      }
+      return res.statusCode != 401;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> logoutPlayer() async {

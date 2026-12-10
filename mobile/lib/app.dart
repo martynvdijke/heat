@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'app_navigator.dart';
 import 'src/telemetry/telemetry.dart';
 import 'theme/app_theme.dart';
 import 'services/session_store.dart';
@@ -19,8 +19,8 @@ import 'screens/upgrades_screen.dart';
 import 'screens/settings_screen.dart';
 
 class HeatApp extends ConsumerWidget {
-  final SharedPreferences prefs;
-  const HeatApp({super.key, required this.prefs});
+  final SessionStore store;
+  const HeatApp({super.key, required this.store});
 
   /// One messenger key for the whole app, so a push that arrives while the app
   /// is open can show a banner above whatever screen is visible.
@@ -29,7 +29,6 @@ class HeatApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final store = SessionStore(prefs);
     final hasBase = store.baseUrl != null && store.baseUrl!.isNotEmpty;
     final authed = store.isRaceDirector || store.isPlayer;
     return ProviderScope(
@@ -42,6 +41,7 @@ class HeatApp extends ConsumerWidget {
             theme: AppTheme.dark,
             debugShowCheckedModeBanner: false,
             scaffoldMessengerKey: messengerKey,
+            navigatorKey: appNavigatorKey,
             initialRoute: (hasBase && authed) ? '/home' : '/onboarding',
             routes: {
               '/onboarding': (_) => const OnboardingScreen(),
