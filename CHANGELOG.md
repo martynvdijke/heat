@@ -1,3 +1,10 @@
+## [1.80.7](https://github.com/martynvdijke/heat/compare/v1.80.6...v1.80.7) (2026-12-11)
+
+
+### Bug Fixes
+
+* **play-store:** use the tracks input and publish to the closed testing track ([24722f6](https://github.com/martynvdijke/heat/commit/24722f6a96ccc1fe68daceaf1b82827595d80f58))
+
 ## [1.80.6](https://github.com/martynvdijke/heat/compare/v1.80.5...v1.80.6) (2026-12-11)
 
 
