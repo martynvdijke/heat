@@ -1,3 +1,10 @@
+## [1.80.6](https://github.com/martynvdijke/heat/compare/v1.80.5...v1.80.6) (2026-12-11)
+
+
+### Bug Fixes
+
+* **play-store:** fail the release when the Play upload fails ([7968e27](https://github.com/martynvdijke/heat/commit/7968e2756acd1f3e302e1b4ae92d3c3af8b26eae))
+
 ## [1.80.5](https://github.com/martynvdijke/heat/compare/v1.80.4...v1.80.5) (2026-12-11)
 
 ## [1.80.4](https://github.com/martynvdijke/heat/compare/v1.80.3...v1.80.4) (2026-12-10)
