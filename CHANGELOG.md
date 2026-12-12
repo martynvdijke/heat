@@ -1,3 +1,10 @@
+# [1.81.0](https://github.com/martynvdijke/heat/compare/v1.80.8...v1.81.0) (2026-12-12)
+
+
+### Features
+
+* **app:** show the app version in settings ([370d329](https://github.com/martynvdijke/heat/commit/370d3296990e7d33c336ca39af419f31aa796ac3))
+
 ## [1.80.8](https://github.com/martynvdijke/heat/compare/v1.80.7...v1.80.8) (2026-12-12)
 
 
