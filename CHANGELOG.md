@@ -1,3 +1,10 @@
+## [1.80.8](https://github.com/martynvdijke/heat/compare/v1.80.7...v1.80.8) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/mattn/go-sqlite3 to v1.14.54 ([#158](https://github.com/martynvdijke/heat/issues/158)) ([978c0d1](https://github.com/martynvdijke/heat/commit/978c0d111f34560f177e131a625229e9ee94e1b5))
+
 ## [1.80.7](https://github.com/martynvdijke/heat/compare/v1.80.6...v1.80.7) (2026-12-11)
 
 
