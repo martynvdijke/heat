@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../providers/session_providers.dart';
 import '../providers/push_providers.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_version_label.dart';
 
 /// Settings, legal links and the two self-service account deletion paths.
 ///
@@ -243,6 +244,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               icon: const Icon(Icons.logout, size: 18),
               label: const Text('SIGN OUT'),
             ),
+            const AppVersionLabel(),
           ],
         ),
       ),
