@@ -1,3 +1,5 @@
+## [1.81.1](https://github.com/martynvdijke/heat/compare/v1.81.0...v1.81.1) (2026-12-14)
+
 # [1.81.0](https://github.com/martynvdijke/heat/compare/v1.80.8...v1.81.0) (2026-12-12)
 
 
