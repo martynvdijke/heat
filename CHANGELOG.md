@@ -1,3 +1,10 @@
+## [1.81.3](https://github.com/martynvdijke/heat/compare/v1.81.2...v1.81.3) (2026-12-14)
+
+
+### Bug Fixes
+
+* **push:** repair Android channel, device ownership, and FCM config ([b1bc597](https://github.com/martynvdijke/heat/commit/b1bc597a479926f616acca4d5fe26957f1eff6a7))
+
 ## [1.81.2](https://github.com/martynvdijke/heat/compare/v1.81.1...v1.81.2) (2026-12-14)
 
 
