@@ -36,6 +36,9 @@ const (
 	defaultTokenURI   = "https://oauth2.googleapis.com/token"
 	fcmEndpointFormat = "https://fcm.googleapis.com/v1/projects/%s/messages:send"
 	sendTimeout       = 30 * time.Second
+	// defaultNotificationChannelID matches the Android manifest and the
+	// NotificationChannel created by MainActivity.
+	defaultNotificationChannelID = "heat_race_updates"
 )
 
 // Notification is a single push message rendered for Android.
@@ -83,7 +86,9 @@ type Sender struct {
 
 // NewSender parses the service-account JSON and validates the key material. A
 // malformed document fails here, not at the first send. httpClient may be nil.
-func NewSender(serviceAccountJSON string, httpClient *http.Client) (*Sender, error) {
+// When projectID is supplied and non-empty it overrides the project_id from
+// the service account JSON, so the admin-configured Firebase project is used.
+func NewSender(serviceAccountJSON string, httpClient *http.Client, projectID ...string) (*Sender, error) {
 	raw := strings.TrimSpace(serviceAccountJSON)
 	if raw == "" {
 		return nil, errors.New("push: service account JSON is required")
@@ -112,13 +117,20 @@ func NewSender(serviceAccountJSON string, httpClient *http.Client) (*Sender, err
 		httpClient = &http.Client{Timeout: sendTimeout}
 	}
 
+	effectiveProjectID := strings.TrimSpace(account.ProjectID)
+	if len(projectID) > 0 {
+		if configured := strings.TrimSpace(projectID[0]); configured != "" {
+			effectiveProjectID = configured
+		}
+	}
+
 	return &Sender{
-		projectID: account.ProjectID,
+		projectID: effectiveProjectID,
 		email:     account.ClientEmail,
 		key:       key,
 		tokenURI:  tokenURI,
 		client:    httpClient,
-		endpoint:  fmt.Sprintf(fcmEndpointFormat, account.ProjectID),
+		endpoint:  fmt.Sprintf(fcmEndpointFormat, effectiveProjectID),
 	}, nil
 }
 
@@ -151,8 +163,13 @@ type fcmNotification struct {
 	Body  string `json:"body,omitempty"`
 }
 
+type fcmAndroidNotification struct {
+	ChannelID string `json:"channel_id,omitempty"`
+}
+
 type fcmAndroid struct {
-	Priority string `json:"priority,omitempty"`
+	Priority     string                  `json:"priority,omitempty"`
+	Notification *fcmAndroidNotification `json:"notification,omitempty"`
 }
 
 type fcmMessage struct {
@@ -199,8 +216,11 @@ func (s *Sender) sendOne(ctx context.Context, token, access string, n Notificati
 			Title: n.Title,
 			Body:  n.Body,
 		},
-		Data:    n.Data,
-		Android: &fcmAndroid{Priority: "high"},
+		Data: n.Data,
+		Android: &fcmAndroid{
+			Priority:     "high",
+			Notification: &fcmAndroidNotification{ChannelID: defaultNotificationChannelID},
+		},
 	}})
 	if err != nil {
 		res.Err = errors.New("push: marshal FCM request: " + err.Error())

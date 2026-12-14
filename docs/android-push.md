@@ -45,7 +45,16 @@ Sign in as a race director, open **Config → Notifications** and fill in the
 | Service account JSON | yes | Full contents of the downloaded JSON file. Write-only: once saved it is never rendered back. |
 
 Saving with the service-account field blank keeps the stored credential, so
-the other fields can be edited without re-pasting the key.
+the other fields can be edited without re-pasting the key. A newly pasted
+service account is validated before it is stored: it must be valid JSON with a
+`project_id`, `client_email` and an RSA private key in PEM form. Enabling push
+is rejected with a `400` JSON error when any of the client fields or the
+service account is missing, or when the stored service account cannot be
+parsed. Disabling push does not require the FCM fields.
+
+The server sends through the admin-configured **Firebase project ID** when it
+is non-empty; if it is blank it falls back to the `project_id` inside the
+service-account JSON.
 
 The value is handed to the app by the public, secret-free endpoint:
 
@@ -68,7 +77,12 @@ POST   /api/push/devices   {"token":"<fcm-token>","platform":"android","device_n
 DELETE /api/push/devices   {"token":"<fcm-token>"}                                                               -> 200
 ```
 
-Tokens live in `push_devices`; re-registering refreshes the row. A token FCM
+Tokens live in `push_devices`; re-registering refreshes the row and records
+the authenticated racer id as the owner (`0` for a race-director/admin
+session). `DELETE /api/push/devices` only removes a token owned by the
+authenticated identity: a racer cannot delete another racer's or an admin's
+device, and an admin cannot delete a racer's device. Deleting an unknown or
+unowned token still returns `200` (idempotent, with no effect). A token FCM
 reports as unregistered is marked `active = 0` instead of being deleted, so a
 reinstall that reuses the token revives it on the next login.
 
@@ -91,7 +105,10 @@ reinstall that reuses the token revives it on the next login.
   receives nothing.
 - **Token pruning is reactive.** A token is deactivated when FCM answers
   `UNREGISTERED` / `NOT_FOUND` / an invalid registration token.
-- **One channel.** Notifications use FCM's default channel with the launcher
-  icon; there is no per-event channel or custom sound.
+- **One channel.** Notifications use the fixed channel
+  `heat_race_updates` with the launcher icon. `MainActivity` creates that
+  channel at startup (high importance), the manifest names it as FCM's default
+  channel, and the server includes `android.notification.channel_id` in each
+  message; there is no per-event channel or custom sound.
 - The server must be reachable over HTTPS from the device. Cleartext traffic is
   disabled in the Android manifest.

@@ -154,7 +154,8 @@ func (h *Handler) DeletePushDevice(c *gin.Context) {
 		return
 	}
 
-	if _, err := h.S.DB.Exec("DELETE FROM push_devices WHERE token = ?", token); err != nil {
+	racerID := middleware.RacerID(c)
+	if _, err := h.S.DB.Exec("DELETE FROM push_devices WHERE token = ? AND racer_id = ?", token, racerID); err != nil {
 		h.S.Log.Errorf("push", "DeletePushDevice: DB error: %v", err)
 		internalError(c, err)
 		return
@@ -172,7 +173,7 @@ func (h *Handler) SendPushNotification(title, body string, data map[string]strin
 		return
 	}
 
-	sender, err := push.NewSender(settings.ServiceAccount, nil)
+	sender, err := push.NewSender(settings.ServiceAccount, nil, settings.ProjectID)
 	if err != nil {
 		h.S.Log.Errorf("push", "SendPushNotification: invalid service account: %v", err)
 		return
@@ -242,7 +243,7 @@ func (h *Handler) SendTestPush() (int, error) {
 	if !settings.sendConfigured() {
 		return 0, nil
 	}
-	if _, err := push.NewSender(settings.ServiceAccount, nil); err != nil {
+	if _, err := push.NewSender(settings.ServiceAccount, nil, settings.ProjectID); err != nil {
 		return 0, err
 	}
 	rows, err := h.S.DB.Query("SELECT COUNT(*) FROM push_devices WHERE active = 1")

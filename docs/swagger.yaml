@@ -232,6 +232,23 @@ definitions:
     type: object
   models.NotificationSettings:
     properties:
+      fcm_enabled:
+        description: |-
+          FCM (Firebase Cloud Messaging) is the Android app's push channel. The
+          Firebase client fields are served to the app at runtime, so no
+          google-services.json is baked into the build. The service-account JSON is
+          a server-side secret and is never returned by the settings API.
+        type: boolean
+      fcm_service_account:
+        type: string
+      firebase_api_key:
+        type: string
+      firebase_app_id:
+        type: string
+      firebase_messaging_sender_id:
+        type: string
+      firebase_project_id:
+        type: string
       gotify_token:
         type: string
       gotify_url:
@@ -1794,6 +1811,60 @@ paths:
       summary: Save OTel settings
       tags:
       - Settings
+  /api/push/config:
+    get:
+      description: 'Firebase client options for the mobile app, served at runtime
+        so no google-services.json is shipped. Public: it contains no secrets.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Push capability configuration
+      tags:
+      - Notifications
+  /api/push/devices:
+    delete:
+      consumes:
+      - application/json
+      description: Forgets an FCM registration token. Idempotent; a token that is
+        not stored is not an error.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - cookieAuth: []
+      summary: Remove a push device
+      tags:
+      - Notifications
+    post:
+      consumes:
+      - application/json
+      description: Stores or refreshes an FCM registration token for the signed-in
+        racer/admin device.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - cookieAuth: []
+      summary: Register a push device
+      tags:
+      - Notifications
   /api/quote/random:
     get:
       description: Get a random racing quote

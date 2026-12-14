@@ -5,12 +5,14 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
 	"heat/db"
 	"heat/middleware"
 	"heat/models"
+	"heat/pkg/push"
 	"heat/wled"
 )
 
@@ -136,11 +138,43 @@ func (h *Handler) SaveNotificationSettings(c *gin.Context) {
 		s.GotiFyToken = existingToken
 	}
 	// The service account is write-only in the UI; an empty value keeps the
-	// stored credential, exactly like the Gotify token.
+	// stored credential, exactly like the Gotify token. A newly supplied value
+	// must parse and contain usable key material before it is stored.
+	s.FCMServiceAccount = strings.TrimSpace(s.FCMServiceAccount)
 	if s.FCMServiceAccount == "" {
 		var existingAccount string
 		h.S.DB.QueryRow("SELECT COALESCE(fcm_service_account, '') FROM notification_settings WHERE id = 1").Scan(&existingAccount)
 		s.FCMServiceAccount = existingAccount
+	} else if _, err := push.NewSender(s.FCMServiceAccount, nil, s.FirebaseProjectID); err != nil {
+		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "invalid FCM service account: " + err.Error()})
+		return
+	}
+
+	if s.FCMEnabled {
+		var missing []string
+		if strings.TrimSpace(s.FirebaseProjectID) == "" {
+			missing = append(missing, "firebase_project_id")
+		}
+		if strings.TrimSpace(s.FirebaseAPIKey) == "" {
+			missing = append(missing, "firebase_api_key")
+		}
+		if strings.TrimSpace(s.FirebaseAppID) == "" {
+			missing = append(missing, "firebase_app_id")
+		}
+		if strings.TrimSpace(s.FirebaseMessagingSenderID) == "" {
+			missing = append(missing, "firebase_messaging_sender_id")
+		}
+		if s.FCMServiceAccount == "" {
+			missing = append(missing, "fcm_service_account")
+		}
+		if len(missing) > 0 {
+			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "cannot enable FCM: missing " + strings.Join(missing, ", ")})
+			return
+		}
+		if _, err := push.NewSender(s.FCMServiceAccount, nil, s.FirebaseProjectID); err != nil {
+			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "cannot enable FCM: invalid service account: " + err.Error()})
+			return
+		}
 	}
 
 	_, err := h.S.DB.Exec(`INSERT OR REPLACE INTO notification_settings (id, gotify_url, gotify_token, notify_winner, notify_race_start, notify_podium, fcm_enabled, firebase_project_id, firebase_api_key, firebase_app_id, firebase_messaging_sender_id, fcm_service_account) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,

@@ -1882,6 +1882,87 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/push/config": {
+            "get": {
+                "description": "Firebase client options for the mobile app, served at runtime so no google-services.json is shipped. Public: it contains no secrets.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Notifications"
+                ],
+                "summary": "Push capability configuration",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/push/devices": {
+            "post": {
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "description": "Stores or refreshes an FCM registration token for the signed-in racer/admin device.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Notifications"
+                ],
+                "summary": "Register a push device",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "description": "Forgets an FCM registration token. Idempotent; a token that is not stored is not an error.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Notifications"
+                ],
+                "summary": "Remove a push device",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/quote/random": {
             "get": {
                 "description": "Get a random racing quote",
@@ -4481,6 +4562,25 @@ const docTemplate = `{
         "models.NotificationSettings": {
             "type": "object",
             "properties": {
+                "fcm_enabled": {
+                    "description": "FCM (Firebase Cloud Messaging) is the Android app's push channel. The\nFirebase client fields are served to the app at runtime, so no\ngoogle-services.json is baked into the build. The service-account JSON is\na server-side secret and is never returned by the settings API.",
+                    "type": "boolean"
+                },
+                "fcm_service_account": {
+                    "type": "string"
+                },
+                "firebase_api_key": {
+                    "type": "string"
+                },
+                "firebase_app_id": {
+                    "type": "string"
+                },
+                "firebase_messaging_sender_id": {
+                    "type": "string"
+                },
+                "firebase_project_id": {
+                    "type": "string"
+                },
                 "gotify_token": {
                     "type": "string"
                 },
