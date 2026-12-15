@@ -1,3 +1,10 @@
+## [1.81.4](https://github.com/martynvdijke/heat/compare/v1.81.3...v1.81.4) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/go-telegram/bot to v1.32.0 ([#162](https://github.com/martynvdijke/heat/issues/162)) ([41fb0e3](https://github.com/martynvdijke/heat/commit/41fb0e3a54e83d100a4cfbd4c8ddf3f10b5ea1af))
+
 ## [1.81.3](https://github.com/martynvdijke/heat/compare/v1.81.2...v1.81.3) (2026-12-14)
 
 
