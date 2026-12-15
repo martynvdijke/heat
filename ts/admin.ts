@@ -2241,6 +2241,114 @@ async function loadSeasonRounds(seasonId: string): Promise<void> {
     `).join('');
 }
 
+// --- Admin main tab navigation: URL hash persistence + keyboard support ---
+function adminTabButtons(): HTMLButtonElement[] {
+    return Array.from(document.querySelectorAll<HTMLButtonElement>('#admin-nav [role="tab"][data-tab-id]'));
+}
+
+function syncAdminTabs(tabId: string, updateUrl = false): void {
+    const buttons = adminTabButtons();
+    const active = buttons.find(b => b.dataset.tabId === tabId);
+    if (!active) return;
+    buttons.forEach(btn => {
+        const isActive = btn === active;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        btn.tabIndex = isActive ? 0 : -1;
+    });
+    const panel = document.getElementById('admin-tab-container');
+    if (panel) panel.setAttribute('aria-labelledby', active.id);
+    if (updateUrl) history.replaceState(null, '', '#' + tabId);
+}
+
+function mountedAdminTab(): string {
+    return document.getElementById('admin-tab-container')?.getAttribute('data-tab-mounted') || 'race-day';
+}
+
+function restoreAdminTabFromHash(): void {
+    const buttons = adminTabButtons();
+    if (!buttons.length) return;
+    const hash = decodeURIComponent(window.location.hash.replace(/^#/, ''));
+    const tab = buttons.find(b => b.dataset.tabId === hash);
+    const mounted = mountedAdminTab();
+    if (!tab) {
+        syncAdminTabs(mounted);
+        return;
+    }
+    const tabId = tab.dataset.tabId!;
+    if (tabId !== mounted) {
+        // Clicking lets HTMX load that tab's fragment; the click handler syncs the hash.
+        tab.click();
+    } else {
+        syncAdminTabs(tabId);
+    }
+}
+
+document.addEventListener('click', (event: MouseEvent) => {
+    const tab = (event.target as HTMLElement | null)?.closest('#admin-nav [role="tab"][data-tab-id]') as HTMLButtonElement | null;
+    if (!tab) return;
+    syncAdminTabs(tab.dataset.tabId!, true);
+});
+
+document.addEventListener('keydown', (event: KeyboardEvent) => {
+    const current = (event.target as HTMLElement | null)?.closest('#admin-nav [role="tab"][data-tab-id]') as HTMLButtonElement | null;
+    if (!current) return;
+    const tabs = adminTabButtons();
+    const index = tabs.indexOf(current);
+    if (index === -1) return;
+    let nextIndex = index;
+    switch (event.key) {
+        case 'ArrowRight':
+            nextIndex = (index + 1) % tabs.length;
+            break;
+        case 'ArrowLeft':
+            nextIndex = (index - 1 + tabs.length) % tabs.length;
+            break;
+        case 'Home':
+            nextIndex = 0;
+            break;
+        case 'End':
+            nextIndex = tabs.length - 1;
+            break;
+        default:
+            return;
+    }
+    event.preventDefault();
+    const next = tabs[nextIndex];
+    next.focus();
+    next.click();
+});
+
+document.body.addEventListener('htmx:afterOnLoad', (evt: any) => {
+    const path = evt.detail?.requestConfig?.path || '';
+    const match = /^\/api\/html\/admin\/([^/?#]+)$/.exec(path);
+    if (!match) return;
+    const tabId = match[1];
+    const tab = adminTabButtons().find(b => b.dataset.tabId === tabId);
+    if (tab) syncAdminTabs(tabId, true);
+});
+
+window.addEventListener('hashchange', () => {
+    const hash = decodeURIComponent(window.location.hash.replace(/^#/, ''));
+    const tab = adminTabButtons().find(b => b.dataset.tabId === hash);
+    if (!tab) return;
+    if (hash !== mountedAdminTab()) {
+        tab.click();
+    } else {
+        syncAdminTabs(hash);
+    }
+});
+
+function initAdminTabs(): void {
+    restoreAdminTabFromHash();
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(initAdminTabs, 0));
+} else {
+    setTimeout(initAdminTabs, 0);
+}
+
 // Expose functions globally for inline onclick handlers in innerHTML and templates
 (window as any).logout = logout;
 (window as any).uploadImage = uploadImage;

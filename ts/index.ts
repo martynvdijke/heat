@@ -1,4 +1,4 @@
-import './i18n';
+import i18n from './i18n';
 import './theme';
 import { normalizeHex } from './color';
 import { escapeHtml } from './toast';
@@ -330,6 +330,7 @@ async function loadRandomQuote(): Promise<void> {
         const quoteAuthor = document.getElementById('quote-author')!;
         quoteText.classList.add('updating');
         setTimeout(() => {
+            quoteText.removeAttribute('data-i18n');
             quoteText.textContent = quote.text || "The engines roar as these legends battle for glory!";
             quoteAuthor.textContent = `— ${quote.author || 'Commentator'}`;
             quoteText.classList.remove('updating');
@@ -466,7 +467,43 @@ function renderNextRace(nextRaceDate: string): void {
     badge.classList.remove('d-none');
 }
 
+function showHomeError(): void {
+    const banner = document.getElementById('home-error');
+    if (banner) banner.classList.remove('d-none');
+    if (quoteInterval) {
+        clearInterval(quoteInterval);
+        quoteInterval = undefined;
+    }
+    // Clear every loading placeholder so nothing is left spinning or stuck on "...".
+    const country = document.getElementById('race-country');
+    if (country) country.textContent = i18n.t('home.unavailable');
+    const track = document.getElementById('race-track');
+    if (track) track.textContent = i18n.t('home.unavailable');
+    const quote = document.getElementById('random-quote');
+    if (quote) {
+        quote.removeAttribute('data-i18n');
+        quote.textContent = i18n.t('home.commentary_error');
+    }
+    const author = document.getElementById('quote-author');
+    if (author) author.textContent = '—';
+    const leaderboard = document.getElementById('leaderboard-body');
+    if (leaderboard) {
+        leaderboard.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">${escapeHtml(i18n.t('home.leaderboard_error'))}</td></tr>`;
+    }
+    const standings = document.getElementById('standings-container');
+    if (standings) {
+        standings.innerHTML = `<p class="text-center text-muted py-4 mb-0">${escapeHtml(i18n.t('home.standings_error'))}</p>`;
+    }
+}
+
+function hideHomeError(): void {
+    document.getElementById('home-error')?.classList.add('d-none');
+}
+
 async function loadData(): Promise<void> {
+    const retryBtn = document.getElementById('home-retry-btn') as HTMLButtonElement | null;
+    if (retryBtn) retryBtn.disabled = true;
+    hideHomeError();
     try {
         const [raceResp, racerResp, seasonsResp, geoResp] = await Promise.all([
             fetch('/api/race-info'),
@@ -474,6 +511,9 @@ async function loadData(): Promise<void> {
             fetch('/api/seasons'),
             fetch('/api/tracks/geojson').catch(() => new Response('{}'))
         ]);
+        if (!raceResp.ok) throw new Error(`race-info failed: ${raceResp.status}`);
+        if (!racerResp.ok) throw new Error(`racers failed: ${racerResp.status}`);
+        if (!seasonsResp.ok) throw new Error(`seasons failed: ${seasonsResp.status}`);
         const race: RaceInfo = await raceResp.json();
         racers = await racerResp.json();
         const seasons = await seasonsResp.json();
@@ -516,8 +556,14 @@ async function loadData(): Promise<void> {
         });
     } catch (err) {
         console.error("Failed to load data:", err);
+        showHomeError();
+    } finally {
+        if (retryBtn) retryBtn.disabled = false;
     }
 }
 
-(window as any).showDriverStats = showDriverStats;
+document.getElementById('home-retry-btn')?.addEventListener('click', () => {
+    loadData();
+});
 
+(window as any).showDriverStats = showDriverStats;

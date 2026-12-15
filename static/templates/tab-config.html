@@ -37,12 +37,12 @@
                                     <div class="card-body">
                                         <form id="notify-form">
                                             <div class="mb-3">
-                                                <label class="form-label small fw-bold">Gotify URL</label>
+                                                <label class="form-label small fw-bold" for="gotify-url">Gotify URL</label>
                                                 <input type="text" class="form-control" id="gotify-url" placeholder="https://your-gotify-instance.com">
                                                 <div class="form-text">Enter your Gotify server URL</div>
                                             </div>
                                             <div class="mb-3">
-                                                <label class="form-label small fw-bold">Gotify Token</label>
+                                                <label class="form-label small fw-bold" for="gotify-token">Gotify Token</label>
                                                 <input type="password" class="form-control" id="gotify-token" placeholder="Application token">
                                                 <div class="form-text">Your Gotify application token</div>
                                             </div>
@@ -102,24 +102,24 @@
                                             <p class="small text-muted">The four Firebase app values below are handed to the mobile app at runtime, so no <code>google-services.json</code> is baked into the build. The service account is used only by this server to send messages and is never returned by the API.</p>
                                             <div class="row">
                                                 <div class="col-md-6 mb-3">
-                                                    <label class="form-label small fw-bold">Firebase project ID</label>
+                                                    <label class="form-label small fw-bold" for="firebase-project-id">Firebase project ID</label>
                                                     <input type="text" class="form-control" id="firebase-project-id" placeholder="heat-prod">
                                                 </div>
                                                 <div class="col-md-6 mb-3">
-                                                    <label class="form-label small fw-bold">Firebase messaging sender ID</label>
+                                                    <label class="form-label small fw-bold" for="firebase-messaging-sender-id">Firebase messaging sender ID</label>
                                                     <input type="text" class="form-control" id="firebase-messaging-sender-id" placeholder="1234567890">
                                                 </div>
                                                 <div class="col-md-6 mb-3">
-                                                    <label class="form-label small fw-bold">Firebase API key</label>
+                                                    <label class="form-label small fw-bold" for="firebase-api-key">Firebase API key</label>
                                                     <input type="text" class="form-control" id="firebase-api-key" placeholder="AIza...">
                                                 </div>
                                                 <div class="col-md-6 mb-3">
-                                                    <label class="form-label small fw-bold">Firebase app ID</label>
+                                                    <label class="form-label small fw-bold" for="firebase-app-id">Firebase app ID</label>
                                                     <input type="text" class="form-control" id="firebase-app-id" placeholder="1:1234567890:android:abc123">
                                                 </div>
                                             </div>
                                             <div class="mb-3">
-                                                <label class="form-label small fw-bold">Service account JSON <span class="text-muted">(write-only)</span></label>
+                                                <label class="form-label small fw-bold" for="fcm-service-account">Service account JSON <span class="text-muted">(write-only)</span></label>
                                                 <textarea class="form-control font-monospace" id="fcm-service-account" rows="4" placeholder="Stored — leave blank to keep" autocomplete="off"></textarea>
                                                 <div class="form-text" id="fcm-service-account-hint">Paste the whole service-account JSON file. Leave blank to keep the stored credential.</div>
                                             </div>
@@ -139,11 +139,11 @@
                                         <form id="email-settings-form">
                                             <div class="row g-3 mb-3">
                                                 <div class="col-7">
-                                                    <label class="form-label small fw-bold">SMTP Host</label>
+                                                    <label class="form-label small fw-bold" for="smtp-host">SMTP Host</label>
                                                     <input type="text" class="form-control" id="smtp-host" placeholder="smtp.gmail.com">
                                                 </div>
                                                 <div class="col-3">
-                                                    <label class="form-label small fw-bold">Port</label>
+                                                    <label class="form-label small fw-bold" for="smtp-port">Port</label>
                                                     <input type="number" class="form-control" id="smtp-port" value="587">
                                                 </div>
                                                 <div class="col-2 d-flex align-items-end">
@@ -154,19 +154,19 @@
                                                 </div>
                                             </div>
                                             <div class="mb-3">
-                                                <label class="form-label small fw-bold">Username</label>
+                                                <label class="form-label small fw-bold" for="smtp-username">Username</label>
                                                 <input type="text" class="form-control" id="smtp-username" placeholder="user@gmail.com">
                                             </div>
                                             <div class="mb-3">
-                                                <label class="form-label small fw-bold">Password</label>
+                                                <label class="form-label small fw-bold" for="smtp-password">Password</label>
                                                 <input type="password" class="form-control" id="smtp-password" placeholder="App password">
                                             </div>
                                             <div class="mb-3">
-                                                <label class="form-label small fw-bold">From Address</label>
+                                                <label class="form-label small fw-bold" for="smtp-from">From Address</label>
                                                 <input type="email" class="form-control" id="smtp-from" placeholder="heat@example.com">
                                             </div>
                                             <div class="mb-3">
-                                                <label class="form-label small fw-bold">Admin Recovery Email</label>
+                                                <label class="form-label small fw-bold" for="admin-email">Admin Recovery Email</label>
                                                 <input type="email" class="form-control" id="admin-email" placeholder="admin@example.com">
                                                 <div class="form-text">Used to receive password reset links. Leave empty to keep the current one.</div>
                                             </div>
@@ -201,7 +201,7 @@
                                     <div class="card-body">
                                         <form id="otel-form">
                                             <div class="mb-3">
-                                                <label class="form-label small fw-bold">OTLP Endpoint URL</label>
+                                                <label class="form-label small fw-bold" for="otel-endpoint">OTLP Endpoint URL</label>
                                                 <input type="text" class="form-control" id="otel-endpoint" placeholder="http://otel-collector:4318">
                                                 <div class="form-text">Your OpenTelemetry collector endpoint. Leave empty to disable.</div>
                                             </div>
@@ -243,12 +243,12 @@
                                     <div class="card-body">
                                         <form id="umami-form">
                                             <div class="mb-3">
-                                                <label class="form-label small fw-bold">Umami URL</label>
+                                                <label class="form-label small fw-bold" for="umami-url">Umami URL</label>
                                                 <input type="text" class="form-control" id="umami-url" placeholder="https://your-umami-instance.com">
                                                 <div class="form-text">Your self-hosted Umami server URL</div>
                                             </div>
                                             <div class="mb-3">
-                                                <label class="form-label small fw-bold">Website ID</label>
+                                                <label class="form-label small fw-bold" for="umami-website-id">Website ID</label>
                                                 <input type="text" class="form-control" id="umami-website-id" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
                                                 <div class="form-text">The tracking website ID from Umami</div>
                                             </div>
@@ -282,7 +282,7 @@
                                     <div class="card-body">
                                         <form id="wled-form">
                                             <div class="mb-3">
-                                                <label class="form-label small fw-bold">WLED URL</label>
+                                                <label class="form-label small fw-bold" for="wled-url">WLED URL</label>
                                                 <input type="text" class="form-control" id="wled-url" placeholder="http://192.168.1.50">
                                                 <div class="form-text">Base URL of your WLED device</div>
                                             </div>
@@ -296,35 +296,35 @@
                                             <p class="small fw-bold mb-2">Presets (optional)</p>
                                             <div class="row g-2">
                                                 <div class="col-6">
-                                                    <label class="form-label small">Safety</label>
+                                                    <label class="form-label small" for="wled-preset-safety">Safety</label>
                                                     <input type="number" min="0" class="form-control form-control-sm" id="wled-preset-safety">
                                                 </div>
                                                 <div class="col-6">
-                                                    <label class="form-label small">Red</label>
+                                                    <label class="form-label small" for="wled-preset-red">Red</label>
                                                     <input type="number" min="0" class="form-control form-control-sm" id="wled-preset-red">
                                                 </div>
                                                 <div class="col-6">
-                                                    <label class="form-label small">Blue</label>
+                                                    <label class="form-label small" for="wled-preset-blue">Blue</label>
                                                     <input type="number" min="0" class="form-control form-control-sm" id="wled-preset-blue">
                                                 </div>
                                                 <div class="col-6">
-                                                    <label class="form-label small">Yellow</label>
+                                                    <label class="form-label small" for="wled-preset-yellow">Yellow</label>
                                                     <input type="number" min="0" class="form-control form-control-sm" id="wled-preset-yellow">
                                                 </div>
                                                 <div class="col-6">
-                                                    <label class="form-label small">Chequered</label>
+                                                    <label class="form-label small" for="wled-preset-chequered">Chequered</label>
                                                     <input type="number" min="0" class="form-control form-control-sm" id="wled-preset-chequered">
                                                 </div>
                                                 <div class="col-6">
-                                                    <label class="form-label small">Black/White</label>
+                                                    <label class="form-label small" for="wled-preset-blackwhite">Black/White</label>
                                                     <input type="number" min="0" class="form-control form-control-sm" id="wled-preset-blackwhite">
                                                 </div>
                                                 <div class="col-6">
-                                                    <label class="form-label small">Clear</label>
+                                                    <label class="form-label small" for="wled-preset-clear">Clear</label>
                                                     <input type="number" min="0" class="form-control form-control-sm" id="wled-preset-clear">
                                                 </div>
                                                 <div class="col-6">
-                                                    <label class="form-label small">Start Lights</label>
+                                                    <label class="form-label small" for="wled-preset-startlights">Start Lights</label>
                                                     <input type="number" min="0" class="form-control form-control-sm" id="wled-preset-startlights">
                                                 </div>
                                             </div>
@@ -354,12 +354,12 @@
                                         <div class="card-header"><i class="fa-brands fa-telegram me-2 text-info"></i>Telegram Bot</div>
                                         <div class="card-body">
                                             <div class="mb-3">
-                                                <label class="form-label small fw-bold">Bot Token</label>
+                                                <label class="form-label small fw-bold" for="telegram-token">Bot Token</label>
                                                 <input type="password" class="form-control" id="telegram-token" placeholder="123456:ABC-DEF...">
                                                 <div class="form-text">From @BotFather. Stored server-side; leave blank to keep the existing token.</div>
                                             </div>
                                             <div class="mb-3">
-                                                <label class="form-label small fw-bold">Default Chat ID</label>
+                                                <label class="form-label small fw-bold" for="telegram-chat-id">Default Chat ID</label>
                                                 <input type="text" class="form-control" id="telegram-chat-id" placeholder="-1001234567890">
                                                 <div class="form-text">Pushes and the test message are sent here. Friends can <code>/subscribe</code> for themselves.</div>
                                             </div>
@@ -390,12 +390,12 @@
                                             </div>
                                             <div class="row g-2">
                                                 <div class="col-8">
-                                                    <label class="form-label small fw-bold">Reminder days before</label>
+                                                    <label class="form-label small fw-bold" for="telegram-reminder-days">Reminder days before</label>
                                                     <input type="text" class="form-control" id="telegram-reminder-days" placeholder="7,1,0">
                                                     <div class="form-text">Comma-separated. 0 = race day.</div>
                                                 </div>
                                                 <div class="col-4">
-                                                    <label class="form-label small fw-bold">At hour</label>
+                                                    <label class="form-label small fw-bold" for="telegram-reminder-hour">At hour</label>
                                                     <input type="number" min="0" max="23" class="form-control" id="telegram-reminder-hour">
                                                 </div>
                                             </div>
@@ -426,12 +426,12 @@
                                         <form id="ai-settings-form">
                                             <div class="row g-3">
                                                 <div class="col-md-6">
-                                                    <label class="form-label small fw-bold">AI Endpoint URL</label>
+                                                    <label class="form-label small fw-bold" for="ai-track-extract-url">AI Endpoint URL</label>
                                                     <input type="text" class="form-control" id="ai-track-extract-url" placeholder="https://your-ai-service.com/extract-track">
                                                     <div class="form-text">Set <code>AI_TRACK_EXTRACT_URL</code> env var to override.</div>
                                                 </div>
                                                 <div class="col-md-4">
-                                                    <label class="form-label small fw-bold">API Key (optional)</label>
+                                                    <label class="form-label small fw-bold" for="ai-api-key">API Key (optional)</label>
                                                     <input type="password" class="form-control" id="ai-api-key" placeholder="Bearer token">
                                                     <div class="form-text">Sent as <code>Authorization: Bearer &lt;key&gt;</code></div>
                                                 </div>
@@ -444,12 +444,12 @@
                                             </div>
                                             <div class="row g-3 mt-1">
                                                 <div class="col-md-6">
-                                                    <label class="form-label small fw-bold">AI Text Endpoint URL (OpenAI-compatible)</label>
+                                                    <label class="form-label small fw-bold" for="ai-text-gen-url">AI Text Endpoint URL (OpenAI-compatible)</label>
                                                     <input type="text" class="form-control" id="ai-text-gen-url" placeholder="https://api.openai.com/v1">
                                                     <div class="form-text">Used for AI quote suggestions. Set <code>AI_TEXT_GEN_URL</code> env var to override. Requests go to <code>&lt;url&gt;/chat/completions</code>.</div>
                                                 </div>
                                                 <div class="col-md-6">
-                                                    <label class="form-label small fw-bold">Text Model</label>
+                                                    <label class="form-label small fw-bold" for="ai-text-gen-model">Text Model</label>
                                                     <input type="text" class="form-control" id="ai-text-gen-model" placeholder="gpt-4o-mini">
                                                     <div class="form-text">Sent as the <code>model</code> field. Set <code>AI_TEXT_GEN_MODEL</code> env var to override.</div>
                                                 </div>
@@ -463,25 +463,25 @@
                                     <div class="card-body">
                                         <p class="small text-muted mb-3">Upload a board game map image and extract the track layout using the configured AI endpoint.</p>
                                         <div class="mb-3">
-                                            <label class="form-label small fw-bold">Map Image</label>
+                                            <label class="form-label small fw-bold" for="ai-extract-map-url">Map Image</label>
                                             <div class="input-group">
                                                 <input type="text" class="form-control" id="ai-extract-map-url" placeholder="Upload or paste image URL...">
                                                 <button class="btn btn-outline-secondary" type="button" onclick="document.getElementById('ai-extract-image-upload').click()">Upload</button>
                                             </div>
-                                            <input type="file" id="ai-extract-image-upload" style="display:none" accept="image/*" onchange="uploadAIImage(this)">
+                                            <input type="file" id="ai-extract-image-upload" style="display:none" accept="image/*" aria-label="Upload map image" onchange="uploadAIImage(this)">
                                             <div id="ai-extract-preview" class="mt-2" style="display:none">
                                                 <img src="" id="ai-extract-preview-img" class="img-fluid rounded border" style="max-height:200px">
                                             </div>
                                         </div>
                                         <div class="mb-3">
-                                            <label class="form-label small fw-bold">Enter Track ID to save to:</label>
+                                            <label class="form-label small fw-bold" for="ai-extract-track-id">Enter Track ID to save to:</label>
                                             <input type="text" class="form-control" id="ai-extract-track-id" placeholder="e.g. zandvoort">
                                         </div>
                                         <button class="btn btn-info w-100" onclick="extractTrackFromAIStandalone()">
                                             <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Extract Track Layout
                                         </button>
                                         <div id="ai-extract-result" class="mt-3" style="display:none">
-                                            <label class="form-label small fw-bold">Extracted GeoJSON</label>
+                                            <div class="form-label small fw-bold">Extracted GeoJSON</div>
                                             <pre class="border rounded p-3 bg-dark text-light small" style="max-height:300px; overflow:auto" id="ai-extract-geojson"></pre>
                                             <button class="btn btn-sm btn-success w-100 mt-2" onclick="saveExtractedTrack()">
                                                 <i class="fa-solid fa-save me-1"></i> Save Extracted Track
@@ -507,7 +507,7 @@
                                                 <div class="form-text mt-1">Automatically create database backups on a schedule.</div>
                                             </div>
                                             <div class="mb-3">
-                                                <label class="form-label small fw-bold">Backup Interval (hours)</label>
+                                                <label class="form-label small fw-bold" for="backup-interval">Backup Interval (hours)</label>
                                                 <select class="form-select" id="backup-interval">
                                                     <option value="1">Every 1 hour</option>
                                                     <option value="6">Every 6 hours</option>
@@ -519,7 +519,7 @@
                                                 </select>
                                             </div>
                                             <div class="mb-3">
-                                                <label class="form-label small fw-bold">Keep Last (backups)</label>
+                                                <label class="form-label small fw-bold" for="backup-retention">Keep Last (backups)</label>
                                                 <input type="number" class="form-control" id="backup-retention" value="7" min="1" max="999">
                                                 <div class="form-text mt-1">Oldest backups beyond this count are automatically pruned.</div>
                                             </div>
@@ -579,7 +579,7 @@
                                     <div class="card-body">
                                         <div class="row g-2 mb-3">
                                             <div class="col-md-3">
-                                                <label class="form-label small fw-bold">Level</label>
+                                                <label class="form-label small fw-bold" for="log-filter-level">Level</label>
                                                 <select class="form-select form-select-sm" id="log-filter-level">
                                                     <option value="">All</option>
                                                     <option value="DEBUG">DEBUG</option>
@@ -589,7 +589,7 @@
                                                 </select>
                                             </div>
                                             <div class="col-md-3">
-                                                <label class="form-label small fw-bold">Module</label>
+                                                <label class="form-label small fw-bold" for="log-filter-module">Module</label>
                                                 <select class="form-select form-select-sm" id="log-filter-module">
                                                     <option value="">All</option>
                                                 </select>

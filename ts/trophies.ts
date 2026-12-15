@@ -1,4 +1,5 @@
 import './theme';
+import './i18n';
 interface Achievement {
     id: string;
     name: string;
@@ -134,4 +135,3 @@ document.getElementById('driver-select')!.addEventListener('change', (e: Event) 
 });
 
 loadDrivers();
-

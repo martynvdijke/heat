@@ -22,6 +22,7 @@ const i18nModule = ((): I18nModule => {
       .then((t: Translations) => {
         translations = t;
         currentLang = t._lang || 'en';
+        document.documentElement.lang = currentLang;
         apply();
       })
       .catch(() => {});

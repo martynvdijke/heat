@@ -23,10 +23,6 @@
                 var container = document.getElementById('admin-tab-container');
                 var tabId = evt.detail.requestConfig.path.split('/').pop();
                 if (container) container.setAttribute('data-tab-mounted', tabId);
-                document.querySelectorAll('.admin-nav__tab').forEach(function(btn) {
-                    btn.classList.toggle('active', btn.getAttribute('data-tab-id') === tabId);
-                    btn.setAttribute('aria-selected', btn.getAttribute('data-tab-id') === tabId ? 'true' : 'false');
-                });
                 // Load data for the initially active subtab (shown.bs.tab doesn't fire on first load)
                 if (container && tabId === 'season') {
                     var active = container.querySelector('.nav-pills .nav-link.active');
@@ -43,25 +39,6 @@
                 }
             }
         });
-        // URL hash sync
-        document.body.addEventListener('click', function(evt) {
-            var tab = evt.target.closest('[data-tab-id]');
-            if (tab) history.replaceState(null, '', '#' + tab.getAttribute('data-tab-id'));
-        });
-        window.addEventListener('hashchange', function() {
-            var hash = window.location.hash.replace('#', '');
-            if (hash) {
-                var tab = document.querySelector('[data-tab-id="' + hash + '"]');
-                if (tab && document.getElementById('admin-tab-container').getAttribute('data-tab-mounted') !== hash) tab.click();
-            }
-        });
-        (function() {
-            var hash = window.location.hash.replace('#', '');
-            if (hash && hash !== 'race-day') {
-                var tab = document.querySelector('[data-tab-id="' + hash + '"]');
-                if (tab) setTimeout(function() { tab.click(); }, 0);
-            }
-        })();
     </script>
     <script>
         document.body.addEventListener('closeRacerModal', function() {

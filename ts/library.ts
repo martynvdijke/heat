@@ -1,4 +1,5 @@
 import './theme';
+import './i18n';
 
 interface LibraryAsset {
     id: number;

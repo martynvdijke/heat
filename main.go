@@ -65,7 +65,8 @@ import (
 )
 
 type PageData struct {
-	Version string
+	Version   string
+	ActiveNav string
 }
 
 type AdminData struct {
@@ -161,9 +162,23 @@ func loadCachedTemplate(files ...string) *template.Template {
 func serveTemplate(c *gin.Context, name string, s *app.Server) {
 	tmpl := loadCachedTemplate(
 		filepath.Join(s.BasePath, "static/templates/base.html"),
+		filepath.Join(s.BasePath, "static/templates/nav.html"),
 		filepath.Join(s.BasePath, "static/templates", name),
 	)
-	data := PageData{Version: s.CurrentVersion}
+	activeNav := ""
+	switch name {
+	case "index.html":
+		activeNav = "home"
+	case "stats.html":
+		activeNav = "stats"
+	case "seasons.html":
+		activeNav = "seasons"
+	case "library.html":
+		activeNav = "library"
+	case "trophies.html":
+		activeNav = "trophies"
+	}
+	data := PageData{Version: s.CurrentVersion, ActiveNav: activeNav}
 	var buf bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&buf, "base", data); err != nil {
 		c.AbortWithStatus(http.StatusInternalServerError)

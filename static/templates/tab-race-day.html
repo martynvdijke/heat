@@ -19,7 +19,7 @@
                                     <div class="card-body">
                                         <form id="race-form">
                                             <div class="mb-3">
-                                                <label class="form-label small fw-bold">Track Selection</label>
+                                                <label class="form-label small fw-bold" for="track-select">Track Selection</label>
                                                 <select class="form-select" id="track-select" onchange="applyTrackPreset(this.value)">
                                                     <option value="">Choose a circuit...</option>
                                                 </select>
@@ -27,28 +27,28 @@
                                             <hr>
                                             <div class="row">
                                                 <div class="col-md-6 mb-3">
-                                                    <label class="form-label small fw-bold">Country</label>
-                                                    <input type="text" class="form-control" name="country" required>
+                                                    <label class="form-label small fw-bold" for="race-form-country">Country</label>
+                                                    <input type="text" class="form-control" id="race-form-country" name="country" required>
                                                 </div>
                                                 <div class="col-md-6 mb-3">
-                                                    <label class="form-label small fw-bold">Track Name</label>
-                                                    <input type="text" class="form-control" name="track" required>
-                                                </div>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-md-6 mb-3">
-                                                    <label class="form-label small fw-bold">Laps</label>
-                                                    <input type="number" class="form-control" name="laps" required>
-                                                </div>
-                                                <div class="col-md-6 mb-3">
-                                                    <label class="form-label small fw-bold">Internal ID</label>
-                                                    <input type="text" class="form-control" name="track_id" required>
+                                                    <label class="form-label small fw-bold" for="race-form-track">Track Name</label>
+                                                    <input type="text" class="form-control" id="race-form-track" name="track" required>
                                                 </div>
                                             </div>
                                             <div class="row">
                                                 <div class="col-md-6 mb-3">
-                                                    <label class="form-label small fw-bold">Next Race Date</label>
-                                                    <input type="date" class="form-control" name="next_race_date">
+                                                    <label class="form-label small fw-bold" for="race-form-laps">Laps</label>
+                                                    <input type="number" class="form-control" id="race-form-laps" name="laps" required>
+                                                </div>
+                                                <div class="col-md-6 mb-3">
+                                                    <label class="form-label small fw-bold" for="race-form-track-id">Internal ID</label>
+                                                    <input type="text" class="form-control" id="race-form-track-id" name="track_id" required>
+                                                </div>
+                                            </div>
+                                            <div class="row">
+                                                <div class="col-md-6 mb-3">
+                                                    <label class="form-label small fw-bold" for="race-form-next-race-date">Next Race Date</label>
+                                                    <input type="date" class="form-control" id="race-form-next-race-date" name="next_race_date">
                                                     <div class="form-text">Date of the next race event (leave empty if unset).</div>
                                                 </div>
                                             </div>
@@ -108,12 +108,12 @@
                                     <div class="card-header"><i class="fa-solid fa-gear me-2 text-danger"></i>Settings</div>
                                     <div class="card-body">
                                         <div class="mb-3">
-                                            <label class="form-label small fw-bold">Shuffle Speed (ms)</label>
+                                            <label class="form-label small fw-bold" for="shuffle-speed">Shuffle Speed (ms)</label>
                                             <input type="range" class="form-range" id="shuffle-speed" min="100" max="1000" step="100" value="300" oninput="document.getElementById('speed-value').textContent = this.value + 'ms'">
                                             <div class="text-center small text-muted">Current: <span id="speed-value">300ms</span></div>
                                         </div>
                                         <div class="mb-3">
-                                            <label class="form-label small fw-bold">Grid Layout</label>
+                                            <label class="form-label small fw-bold" for="grid-layout">Grid Layout</label>
                                             <select class="form-select" id="grid-layout">
                                                 <option value="2">2 Columns (Standard)</option>
                                                 <option value="3">3 Columns</option>
@@ -185,34 +185,34 @@
                                 <form id="track-form">
                                     <input type="hidden" name="id" id="track-id">
                                     <div class="mb-3">
-                                        <label class="form-label small fw-bold">Track ID</label>
+                                        <label class="form-label small fw-bold" for="track-id-visible">Track ID</label>
                                         <input type="text" class="form-control" name="id_visible" id="track-id-visible" required placeholder="e.g. zandvoort">
                                     </div>
                                     <div class="mb-3">
-                                        <label class="form-label small fw-bold">Track Name</label>
-                                        <input type="text" class="form-control" name="name" required placeholder="e.g. Circuit Zandvoort">
+                                        <label class="form-label small fw-bold" for="track-name">Track Name</label>
+                                        <input type="text" class="form-control" id="track-name" name="name" required placeholder="e.g. Circuit Zandvoort">
                                     </div>
                                     <div class="mb-3">
-                                        <label class="form-label small fw-bold">Country</label>
-                                        <input type="text" class="form-control" name="country" required placeholder="e.g. Netherlands">
+                                        <label class="form-label small fw-bold" for="track-country">Country</label>
+                                        <input type="text" class="form-control" id="track-country" name="country" required placeholder="e.g. Netherlands">
                                     </div>
                                     <div class="row g-3 mb-3">
                                         <div class="col-6">
-                                            <label class="form-label small fw-bold">Length (km)</label>
-                                            <input type="number" class="form-control" name="length_km" required>
+                                            <label class="form-label small fw-bold" for="track-length-km">Length (km)</label>
+                                            <input type="number" class="form-control" id="track-length-km" name="length_km" required>
                                         </div>
                                         <div class="col-6">
-                                            <label class="form-label small fw-bold">Lap Record</label>
-                                            <input type="text" class="form-control" name="lap_record" placeholder="e.g. 1:09.000">
+                                            <label class="form-label small fw-bold" for="track-lap-record">Lap Record</label>
+                                            <input type="text" class="form-control" id="track-lap-record" name="lap_record" placeholder="e.g. 1:09.000">
                                         </div>
                                     </div>
                                     <div class="mb-3">
-                                        <label class="form-label small fw-bold">Extension</label>
+                                        <label class="form-label small fw-bold" for="track-extension">Extension</label>
                                         <select class="form-select" name="extension_id" id="track-extension"></select>
                                         <div class="form-text">Module selection overrides the extension automatically.</div>
                                     </div>
                                     <div class="mb-3">
-                                        <label class="form-label small fw-bold">Module</label>
+                                        <label class="form-label small fw-bold" for="track-module">Module</label>
                                         <select class="form-select" name="module_id" id="track-module">
                                             <option value="0">None (not module-specific)</option>
                                         </select>
@@ -230,12 +230,12 @@
                                             <label class="form-check-label small fw-bold" for="use-map-image">Use Map Image Background</label>
                                         </div>
                                         <div id="map-image-settings" style="display:none">
-                                            <label class="form-label small fw-bold">Map Image URL</label>
+                                            <label class="form-label small fw-bold" for="map-image-url">Map Image URL</label>
                                             <div class="input-group mb-2">
                                                 <input type="text" class="form-control" name="map_image_url" id="map-image-url">
                                                 <button class="btn btn-outline-secondary" type="button" onclick="document.getElementById('map-image-upload').click()">Upload</button>
                                             </div>
-                                            <input type="file" id="map-image-upload" style="display:none" accept="image/*" onchange="uploadMapImage(this)">
+                                            <input type="file" id="map-image-upload" style="display:none" accept="image/*" aria-label="Upload map image" onchange="uploadMapImage(this)">
                                             <button type="button" class="btn btn-sm btn-outline-info w-100" onclick="extractTrackFromAI()">
                                                 <i aria-hidden="true" class="fa-solid fa-wand-magic-sparkles me-1"></i> Extract Track with AI (Alpha)
                                             </button>

@@ -103,7 +103,7 @@
                                 <div class="card">
                                     <div class="card-header"><i class="fa-solid fa-layer-group me-2 text-info"></i>Season Rounds</div>
                                     <div class="card-body">
-                                        <select class="form-select mb-3" id="season-rounds-select" onchange="loadSeasonRounds(this.value)">
+                                        <select class="form-select mb-3" id="season-rounds-select" aria-label="Season" onchange="loadSeasonRounds(this.value)">
                                             <option value="">Select a season...</option>
                                         </select>
                                         <div class="table-responsive">
@@ -150,50 +150,50 @@
                                     <input type="hidden" name="id" id="stats-id">
                                     <input type="hidden" name="racer_id" id="stats-racer-id">
                                     <div class="mb-3">
-                                        <label class="form-label small fw-bold">Driver</label>
+                                        <label class="form-label small fw-bold" for="stats-racer-select">Driver</label>
                                         <select class="form-select" id="stats-racer-select" required>
                                             <option value="">Select a driver...</option>
                                         </select>
                                     </div>
                                     <div class="mb-3">
-                                        <label class="form-label small fw-bold">Races</label>
+                                        <label class="form-label small fw-bold" for="stats-races">Races</label>
                                         <input type="number" class="form-control" name="races" id="stats-races" min="0" required>
                                     </div>
                                     <div class="row g-3 mb-3">
                                         <div class="col-4">
-                                            <label class="form-label small fw-bold text-warning">Gold (1st)</label>
+                                            <label class="form-label small fw-bold text-warning" for="stats-gold">Gold (1st)</label>
                                             <input type="number" class="form-control" name="gold" id="stats-gold" min="0" required>
                                         </div>
                                         <div class="col-4">
-                                            <label class="form-label small fw-bold text-secondary">Silver (2nd)</label>
+                                            <label class="form-label small fw-bold text-secondary" for="stats-silver">Silver (2nd)</label>
                                             <input type="number" class="form-control" name="silver" id="stats-silver" min="0" required>
                                         </div>
                                         <div class="col-4">
-                                            <label class="form-label small fw-bold" style="color:#cd7f32">Bronze (3rd)</label>
+                                            <label class="form-label small fw-bold" for="stats-bronze" style="color:#cd7f32">Bronze (3rd)</label>
                                             <input type="number" class="form-control" name="bronze" id="stats-bronze" min="0" required>
                                         </div>
                                     </div>
                                     <div class="row g-3 mb-3">
                                         <div class="col-4">
-                                            <label class="form-label small fw-bold">Fastest Laps</label>
+                                            <label class="form-label small fw-bold" for="stats-fastest-laps">Fastest Laps</label>
                                             <input type="number" class="form-control" name="fastest_laps" id="stats-fastest-laps" min="0" required>
                                         </div>
                                         <div class="col-4">
-                                            <label class="form-label small fw-bold">DNF</label>
+                                            <label class="form-label small fw-bold" for="stats-dnf">DNF</label>
                                             <input type="number" class="form-control" name="dnf" id="stats-dnf" min="0" required>
                                         </div>
                                         <div class="col-4">
-                                            <label class="form-label small fw-bold">DNS</label>
+                                            <label class="form-label small fw-bold" for="stats-dns">DNS</label>
                                             <input type="number" class="form-control" name="dns" id="stats-dns" min="0" required>
                                         </div>
                                     </div>
                                     <div class="row g-3 mb-3">
                                         <div class="col-4">
-                                            <label class="form-label small fw-bold">Spins</label>
+                                            <label class="form-label small fw-bold" for="stats-spins">Spins</label>
                                             <input type="number" class="form-control" name="spins" id="stats-spins" min="0" required>
                                         </div>
                                         <div class="col-4">
-                                            <label class="form-label small fw-bold">Overheated</label>
+                                            <label class="form-label small fw-bold" for="stats-overheated">Overheated</label>
                                             <input type="number" class="form-control" name="overheated" id="stats-overheated" min="0" required>
                                         </div>
                                     </div>

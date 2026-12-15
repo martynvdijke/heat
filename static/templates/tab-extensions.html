@@ -43,16 +43,16 @@
                             <div class="modal-body">
                                 <input type="hidden" id="ext-id" value="0">
                                 <div class="mb-3">
-                                    <label class="form-label small fw-bold">Name</label>
+                                    <label class="form-label small fw-bold" for="ext-name">Name</label>
                                     <input type="text" class="form-control" id="ext-name" placeholder="e.g. Heavy Rain" required>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label small fw-bold">Description</label>
+                                    <label class="form-label small fw-bold" for="ext-description">Description</label>
                                     <textarea class="form-control" id="ext-description" rows="2" placeholder="What does this expansion add?"></textarea>
                                 </div>
                                 <div class="row g-3 mb-3">
                                     <div class="col-7">
-                                        <label class="form-label small fw-bold">Sort Order</label>
+                                        <label class="form-label small fw-bold" for="ext-sort-order">Sort Order</label>
                                         <input type="number" class="form-control" id="ext-sort-order" value="3" min="0">
                                     </div>
                                     <div class="col-5 d-flex align-items-end">
@@ -106,7 +106,7 @@
                                     '<td class="text-center">' + e.legend_count + '</td>' +
                                     '<td class="text-center">' + e.module_count + '</td>' +
                                     '<td class="text-center">' +
-                                        '<input type="checkbox" class="form-check-input owned-ext" data-id="' + e.id + '"' + (e.owned ? ' checked' : '') + (e.is_base ? ' disabled' : '') + '>' +
+                                        '<input type="checkbox" class="form-check-input owned-ext" data-id="' + e.id + '" aria-label="Owned: ' + esc(e.name) + '"' + (e.owned ? ' checked' : '') + (e.is_base ? ' disabled' : '') + '>' +
                                     '</td>' +
                                     '<td class="text-end pe-4">' +
                                         '<button class="btn btn-sm btn-outline-secondary" onclick="loadExtensionDetail(' + e.id + ')" title="Manage content"><i class="fa-solid fa-layer-group"></i></button> ' +
@@ -204,7 +204,7 @@
                                     }
                                     return '<tr><td class="ps-4">' + esc(r.name) + meta + effects + '</td>' +
                                         '<td class="text-end pe-4"><div class="input-group input-group-sm" style="max-width:260px;margin-left:auto">' +
-                                        '<select class="form-select" id="assign-' + type + '-' + esc(r.id) + '">' + extOptions + '</select>' +
+                                        '<select class="form-select" id="assign-' + type + '-' + esc(r.id) + '" aria-label="Target extension">' + extOptions + '</select>' +
                                         '<button class="btn btn-outline-primary" onclick="assignContent(\'' + type + '\', \'' + esc(r.id) + '\', ' + d.id + ')">Move</button>' +
                                         '</div></td></tr>';
                                 }).join('');
@@ -251,7 +251,7 @@
                                                 '<ul class="list-group list-group-flush">' + moduleRows + '</ul>' +
                                                 '<div class="card-body border-top">' +
                                                     '<div class="input-group input-group-sm">' +
-                                                        '<input type="text" class="form-control" id="new-module-name" placeholder="Module name">' +
+                                                        '<input type="text" class="form-control" id="new-module-name" aria-label="New module name" placeholder="Module name">' +
                                                         '<button class="btn btn-sm btn-primary" onclick="addModule(' + d.id + ')">Add</button>' +
                                                     '</div>' +
                                                 '</div></div>' +

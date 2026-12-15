@@ -1,4 +1,5 @@
 import './theme';
+import './i18n';
 interface Season {
     id: number;
     name: string;
@@ -92,7 +93,7 @@ async function renderSeasonCard(season: Season): Promise<string> {
         <div class="col-12">
             <div class="card border-0 shadow-sm ${isActive ? 'border-start border-success border-4' : ''}">
                 <div class="card-header bg-transparent border-0 p-0">
-                    <button class="btn btn-link w-100 text-start text-decoration-none d-flex justify-content-between align-items-center p-3" 
+                    <button class="btn btn-link w-100 text-start text-decoration-none d-flex justify-content-between align-items-center p-3"
                             type="button" data-bs-toggle="collapse" data-bs-target="#${collapseId}">
                         <div>
                             <h5 class="mb-0">

@@ -109,29 +109,29 @@
                                         <img src="" id="racer-pic-preview" class="rounded-circle mb-2" width="80" height="80" style="display:none; object-fit: cover; border: 3px solid var(--heat-red)">
                                     </div>
                                     <div class="mb-3">
-                                        <label class="form-label small fw-bold">Name</label>
-                                        <input type="text" class="form-control" name="name" required>
+                                        <label class="form-label small fw-bold" for="racer-name">Name</label>
+                                        <input type="text" class="form-control" name="name" id="racer-name" required>
                                     </div>
                                     <div class="mb-3">
-                                        <label class="form-label small fw-bold">Profile Picture</label>
+                                        <label class="form-label small fw-bold" for="profile_picture">Profile Picture</label>
                                         <div class="input-group">
                                             <input type="text" class="form-control" name="profile_picture" id="profile_picture" placeholder="Default avatar will be used if empty">
                                             <button class="btn btn-outline-secondary" type="button" onclick="document.getElementById('imageInput').click()">
                                                 <i aria-hidden="true" class="fa-solid fa-upload"></i>
                                             </button>
                                         </div>
-                                        <input type="file" id="imageInput" accept="image/*" style="display:none" onchange="uploadImage(this)">
+                                        <input type="file" id="imageInput" accept="image/*" style="display:none" aria-label="Upload profile picture" onchange="uploadImage(this)">
                                     </div>
                                     <div class="row g-3 mb-3">
                                         <div class="col-6">
-                                            <label class="form-label small fw-bold">Car Name</label>
-                                            <input type="text" class="form-control" name="car_name" required>
+                                            <label class="form-label small fw-bold" for="racer-car-name">Car Name</label>
+                                            <input type="text" class="form-control" name="car_name" id="racer-car-name" required>
                                         </div>
                                         <div class="col-6">
-                                            <label class="form-label small fw-bold">Car Color</label>
+                                            <label class="form-label small fw-bold" for="car_color">Car Color</label>
                                             <div class="d-flex align-items-center gap-2">
                                                 <input type="color" class="form-control form-control-color" name="car_color" id="car_color" value="#d40000" style="width:50px;height:38px;padding:2px" onchange="updateCarPreview(this.value)">
-                                                <input type="text" class="form-control" name="car_color_text" id="car_color_text" placeholder="#d40000" value="#d40000" oninput="document.getElementById('car_color').value=this.value;updateCarPreview(this.value)" style="font-family:monospace;font-size:0.85rem">
+                                                <input type="text" class="form-control" name="car_color_text" id="car_color_text" aria-label="Car color hex code" placeholder="#d40000" value="#d40000" oninput="document.getElementById('car_color').value=this.value;updateCarPreview(this.value)" style="font-family:monospace;font-size:0.85rem">
                                             </div>
                                             <div class="mt-2 d-flex gap-1 flex-wrap" id="color-swatches"></div>
                                             <div class="mt-2 text-center" id="car-preview" style="border-radius:8px;padding:8px;background:#f0f0f0">
@@ -141,16 +141,16 @@
                                     </div>
                                     <div class="row g-3 mb-3">
                                         <div class="col-4">
-                                            <label class="form-label small fw-bold">Points</label>
-                                            <input type="number" class="form-control" name="points" required>
+                                            <label class="form-label small fw-bold" for="racer-points">Points</label>
+                                            <input type="number" class="form-control" name="points" id="racer-points" required>
                                         </div>
                                         <div class="col-4">
-                                            <label class="form-label small fw-bold">Rank</label>
-                                            <input type="number" class="form-control" name="rank" required>
+                                            <label class="form-label small fw-bold" for="racer-rank">Rank</label>
+                                            <input type="number" class="form-control" name="rank" id="racer-rank" required>
                                         </div>
                                         <div class="col-4">
-                                            <label class="form-label small fw-bold">Board Gap</label>
-                                            <input type="number" class="form-control" name="position" required>
+                                            <label class="form-label small fw-bold" for="racer-position">Board Gap</label>
+                                            <input type="number" class="form-control" name="position" id="racer-position" required>
                                         </div>
                                     </div>
                                     <button type="submit" class="btn btn-primary w-100">Save Racer</button>
@@ -188,11 +188,11 @@
                                 <form id="quote-form">
                                     <input type="hidden" name="id" id="quote-id">
                                     <div class="mb-3">
-                                        <label class="form-label small fw-bold">Quote Text</label>
+                                        <label class="form-label small fw-bold" for="quote-text">Quote Text</label>
                                         <textarea class="form-control" name="text" id="quote-text" rows="3" required placeholder="Enter F1 quote..."></textarea>
                                     </div>
                                     <div class="mb-3">
-                                        <label class="form-label small fw-bold">Author</label>
+                                        <label class="form-label small fw-bold" for="quote-author">Author</label>
                                         <input type="text" class="form-control" name="author" id="quote-author" placeholder="Murray Walker">
                                     </div>
                                     <button type="submit" class="btn btn-primary w-100">Save Quote</button>

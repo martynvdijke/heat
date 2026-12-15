@@ -1,4 +1,5 @@
 import './theme';
+import './i18n';
 import { escapeHtml } from './toast';
 import { weatherIcon, weatherLabel, formatGrip } from './weather';
 declare const Chart: any;
@@ -635,5 +636,3 @@ async function loadDeeperStats(scopeQS: string = ''): Promise<void> {
         console.error('Failed to load deeper stats:', err);
     }
 }
-
-
