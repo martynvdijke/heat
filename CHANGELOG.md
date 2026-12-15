@@ -1,3 +1,10 @@
+# [1.82.0](https://github.com/martynvdijke/heat/compare/v1.81.4...v1.82.0) (2026-12-15)
+
+
+### Features
+
+* **ui:** wire language switch, add failure states and shared nav ([8b259c5](https://github.com/martynvdijke/heat/commit/8b259c50c9fba5aa971b53d3deb2b20ca7b984cd))
+
 ## [1.81.4](https://github.com/martynvdijke/heat/compare/v1.81.3...v1.81.4) (2026-12-15)
 
 
