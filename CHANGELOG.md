@@ -1,3 +1,10 @@
+## [1.82.1](https://github.com/martynvdijke/heat/compare/v1.82.0...v1.82.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **deps:** update module golang.org/x/crypto to v0.62.0 ([#163](https://github.com/martynvdijke/heat/issues/163)) ([4799730](https://github.com/martynvdijke/heat/commit/47997309677d42ed37a741727b894cb8ec7b57f3))
+
 # [1.82.0](https://github.com/martynvdijke/heat/compare/v1.81.4...v1.82.0) (2026-12-15)
 
 
