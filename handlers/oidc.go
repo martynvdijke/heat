@@ -393,7 +393,8 @@ func (h *Handler) HandleOIDCCallback(c *gin.Context) {
 	sessionID := generateSessionID()
 	var oidcAdminID int
 	_ = h.S.DB.QueryRow("SELECT id FROM admin_users WHERE oidc_sub = ?", sub).Scan(&oidcAdminID)
-	h.S.PutSession(sessionID, app.SessionInfo{Expiry: time.Now().Add(24 * time.Hour).Unix(), IP: c.ClientIP(), AdminUserID: oidcAdminID})
+	ttl := h.S.EffectiveSessionTTL()
+	h.S.PutSession(sessionID, app.SessionInfo{Expiry: time.Now().Add(ttl).Unix(), IP: c.ClientIP(), AdminUserID: oidcAdminID})
 	if device != "" {
 		// Native app flow: hand the session to the polling client rather than
 		// setting a cookie in the browser that happens to complete the login.
@@ -404,7 +405,7 @@ func (h *Handler) HandleOIDCCallback(c *gin.Context) {
 		c.Redirect(http.StatusFound, "mobile/done")
 		return
 	}
-	setSessionCookie(c, sessionID, h.S.SecureCookies)
+	setSessionCookie(c, sessionID, h.S.SecureCookies, ttl)
 	c.Redirect(http.StatusFound, "/admin.html")
 }
 

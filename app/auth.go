@@ -32,14 +32,9 @@ func (s *Server) ValidateSession(sessionID, clientIP string) bool {
 		return false
 	}
 
-	s.SessionStoreMu.RLock()
-	info, ok := s.SessionStore[sessionID]
-	s.SessionStoreMu.RUnlock()
+	info, ok := s.LookupSession(sessionID)
 	if !ok {
-		info, ok = s.LookupSession(sessionID)
-		if !ok {
-			return false
-		}
+		return false
 	}
 
 	if time.Now().Unix() > info.Expiry {

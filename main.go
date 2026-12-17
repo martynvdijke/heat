@@ -759,10 +759,7 @@ func main() {
 			var validSession string
 			for _, cookie := range c.Request.Cookies() {
 				if cookie.Name == "session" {
-					server.SessionStoreMu.RLock()
-					_, ok := server.SessionStore[cookie.Value]
-					server.SessionStoreMu.RUnlock()
-					if ok {
+					if _, ok := server.LookupSession(cookie.Value); ok {
 						validSession = cookie.Value
 						break
 					}
@@ -791,10 +788,7 @@ func main() {
 		r.GET("/login.html", func(c *gin.Context) {
 			cookie, err := c.Request.Cookie("session")
 			if err == nil {
-				server.SessionStoreMu.RLock()
-				info, ok := server.SessionStore[cookie.Value]
-				server.SessionStoreMu.RUnlock()
-				if ok && time.Now().Unix() <= info.Expiry {
+				if _, ok := server.LookupSession(cookie.Value); ok {
 					c.Redirect(http.StatusFound, "/admin.html")
 					return
 				}
@@ -830,10 +824,7 @@ func main() {
 			var validSession string
 			for _, cookie := range c.Request.Cookies() {
 				if cookie.Name == "session" {
-					server.SessionStoreMu.RLock()
-					_, ok := server.SessionStore[cookie.Value]
-					server.SessionStoreMu.RUnlock()
-					if ok {
+					if _, ok := server.LookupSession(cookie.Value); ok {
 						validSession = cookie.Value
 						break
 					}

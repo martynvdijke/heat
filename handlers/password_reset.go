@@ -135,8 +135,9 @@ func (h *Handler) ResetPassword(c *gin.Context) {
 
 	// Auto-login: create a session for the admin whose password was reset.
 	sessionID := generateSessionID()
-	h.S.PutSession(sessionID, app.SessionInfo{Expiry: time.Now().Add(24 * time.Hour).Unix(), IP: c.ClientIP(), AdminUserID: userID})
-	setSessionCookie(c, sessionID, h.S.SecureCookies)
+	ttl := h.S.EffectiveSessionTTL()
+	h.S.PutSession(sessionID, app.SessionInfo{Expiry: time.Now().Add(ttl).Unix(), IP: c.ClientIP(), AdminUserID: userID})
+	setSessionCookie(c, sessionID, h.S.SecureCookies, ttl)
 
 	h.S.Log.Infof("password-reset", "Password reset for user %d", userID)
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})

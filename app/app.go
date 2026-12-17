@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/gorilla/websocket"
 	"golang.org/x/time/rate"
@@ -90,6 +91,7 @@ type Server struct {
 	Ent             *ent.Client
 	SessionStore    map[string]SessionInfo
 	SessionStoreMu  sync.RWMutex
+	SessionTTL      time.Duration
 	OIDCPending     map[string]OIDCPendingLogin
 	OIDCPendingMu   sync.Mutex
 	RacerSessions   map[string]RacerSession
@@ -131,6 +133,7 @@ type Server struct {
 func NewServer() *Server {
 	return &Server{
 		SessionStore:           make(map[string]SessionInfo),
+		SessionTTL:             LoadSessionTTL(),
 		OIDCPending:            make(map[string]OIDCPendingLogin),
 		RacerSessions:          make(map[string]RacerSession),
 		Broadcast:              make(chan []models.Racer, wsChannelBuffer),

@@ -10,6 +10,8 @@ services:
     restart: unless-stopped
     # OpenTelemetry configuration (optional — falls back to DB settings if unset)
     environment:
+      # Admin web session lifetime as a Go duration (default: 2160h = 90 days).
+      - SESSION_TTL=${SESSION_TTL:-2160h}
       # OTLP endpoint for exporting traces, metrics, and logs
       # Leave empty to use DB-based configuration (otel_settings table)
       - OTEL_EXPORTER_OTLP_ENDPOINT=

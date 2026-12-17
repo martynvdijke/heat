@@ -73,8 +73,9 @@ func (h *Handler) HandleLogin(c *gin.Context) {
 		userID, _ := res.LastInsertId()
 
 		sessionID := generateSessionID()
-		h.S.PutSession(sessionID, app.SessionInfo{Expiry: time.Now().Add(24 * time.Hour).Unix(), IP: c.ClientIP(), AdminUserID: int(userID)})
-		setSessionCookie(c, sessionID, h.S.SecureCookies)
+		ttl := h.S.EffectiveSessionTTL()
+		h.S.PutSession(sessionID, app.SessionInfo{Expiry: time.Now().Add(ttl).Unix(), IP: c.ClientIP(), AdminUserID: int(userID)})
+		setSessionCookie(c, sessionID, h.S.SecureCookies, ttl)
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 		return
 	}
@@ -99,8 +100,9 @@ func (h *Handler) HandleLogin(c *gin.Context) {
 	}
 
 	sessionID := generateSessionID()
-	h.S.PutSession(sessionID, app.SessionInfo{Expiry: time.Now().Add(24 * time.Hour).Unix(), IP: c.ClientIP(), AdminUserID: user.ID})
-	setSessionCookie(c, sessionID, h.S.SecureCookies)
+	ttl := h.S.EffectiveSessionTTL()
+	h.S.PutSession(sessionID, app.SessionInfo{Expiry: time.Now().Add(ttl).Unix(), IP: c.ClientIP(), AdminUserID: user.ID})
+	setSessionCookie(c, sessionID, h.S.SecureCookies, ttl)
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
@@ -128,9 +130,12 @@ func generateSessionID() string {
 	return hex.EncodeToString(b)
 }
 
-func setSessionCookie(c *gin.Context, sessionID string, secureCookies bool) {
+func setSessionCookie(c *gin.Context, sessionID string, secureCookies bool, ttl time.Duration) {
+	if ttl <= 0 {
+		ttl = app.DefaultSessionTTL
+	}
 	c.SetSameSite(http.SameSiteStrictMode)
-	c.SetCookie("session", sessionID, 86400, "/", "", secureCookies, true)
+	c.SetCookie("session", sessionID, int(ttl/time.Second), "/", "", secureCookies, true)
 }
 
 func hashPassword(password string) string {

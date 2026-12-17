@@ -27,25 +27,19 @@ func AuthMiddleware(s *app.Server) gin.HandlerFunc {
 			return
 		}
 
-		s.SessionStoreMu.RLock()
-		info, ok := s.SessionStore[sessionCookie]
-		s.SessionStoreMu.RUnlock()
+		info, ok := s.LookupSession(sessionCookie)
 		if !ok {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Session expired"})
 			return
 		}
 		if time.Now().Unix() > info.Expiry {
-			s.SessionStoreMu.Lock()
-			delete(s.SessionStore, sessionCookie)
-			s.SessionStoreMu.Unlock()
+			s.DeleteSession(sessionCookie)
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Session expired"})
 			return
 		}
 
 		if !app.SameClientIP(info.IP, c.ClientIP()) {
-			s.SessionStoreMu.Lock()
-			delete(s.SessionStore, sessionCookie)
-			s.SessionStoreMu.Unlock()
+			s.DeleteSession(sessionCookie)
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Session invalid"})
 			return
 		}
@@ -66,9 +60,7 @@ func DeviceAuthMiddleware(s *app.Server) gin.HandlerFunc {
 			if cookie.Name != "session" || cookie.Value == "" {
 				continue
 			}
-			s.SessionStoreMu.RLock()
-			info, ok := s.SessionStore[cookie.Value]
-			s.SessionStoreMu.RUnlock()
+			info, ok := s.LookupSession(cookie.Value)
 			if ok && time.Now().Unix() <= info.Expiry && app.SameClientIP(info.IP, c.ClientIP()) {
 				c.Next()
 				return
