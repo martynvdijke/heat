@@ -1,3 +1,10 @@
+## [1.82.2](https://github.com/martynvdijke/heat/compare/v1.82.1...v1.82.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **auth:** extend sessions to 90 days with sliding expiry ([9d7a1e6](https://github.com/martynvdijke/heat/commit/9d7a1e68d55ce970312a38054bb034ece69d14b6))
+
 ## [1.82.1](https://github.com/martynvdijke/heat/compare/v1.82.0...v1.82.1) (2026-12-16)
 
 
