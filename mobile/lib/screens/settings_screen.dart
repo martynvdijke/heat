@@ -21,6 +21,41 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _busy = false;
+  bool? _notificationsEnabled;
+  bool _pushBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotificationChoice();
+  }
+
+  Future<void> _loadNotificationChoice() async {
+    final choice = await ref.read(pushServiceProvider).storedChoice();
+    if (!mounted) return;
+    setState(() => _notificationsEnabled = choice ?? false);
+  }
+
+  Future<void> _toggleNotifications(bool value) async {
+    if (_pushBusy) return;
+    setState(() => _pushBusy = true);
+    final service = ref.read(pushServiceProvider);
+    try {
+      if (value) {
+        final ok = await service.enable();
+        if (!mounted) return;
+        setState(() => _notificationsEnabled = ok);
+        if (!ok) _snack('Notifications could not be enabled on this device');
+      } else {
+        await service.disable();
+        if (mounted) setState(() => _notificationsEnabled = false);
+      }
+    } catch (e) {
+      if (mounted) _snack('Notification setting failed: $e');
+    } finally {
+      if (mounted) setState(() => _pushBusy = false);
+    }
+  }
 
   String get _base {
     final saved = ref.read(sessionStoreProvider).baseUrl;
@@ -158,7 +193,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _signOut() async {
     // Unregister this device before the credentials that authorise the call
     // are cleared.
-    await ref.read(pushServiceProvider).disable();
+    await ref.read(pushServiceProvider).unregisterForSignOut();
     await ref.read(apiClientProvider).logout();
     if (!mounted) return;
     Navigator.pushNamedAndRemoveUntil(context, '/onboarding', (_) => false);
@@ -233,6 +268,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     'Deletion is immediate and irreversible. Historical race results are kept but anonymised. '
                     'Backups may retain the old data until their retention period ends.',
                     style: TextStyle(fontSize: 11, color: AppTheme.textDim, height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            _Section(
+              title: 'NOTIFICATIONS',
+              children: [
+                Material(
+                  color: Colors.transparent,
+                  child: SwitchListTile(
+                    key: const Key('notificationsSwitch'),
+                    value: _notificationsEnabled ?? false,
+                    onChanged: (_notificationsEnabled == null || _pushBusy || _busy)
+                        ? null
+                        : _toggleNotifications,
+                    activeThumbColor: AppTheme.accent,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                    title: const Text(
+                      'Push notifications',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+                    ),
+                    subtitle: const Text(
+                      'Race alerts on this device',
+                      style: TextStyle(fontSize: 11, color: AppTheme.textDim),
+                    ),
                   ),
                 ),
               ],

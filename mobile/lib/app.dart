@@ -87,7 +87,7 @@ class _PushBootstrapState extends ConsumerState<_PushBootstrap> {
   Future<void> _restore(PushService service) async {
     final store = ref.read(sessionStoreProvider);
     if (!store.isRaceDirector && !store.isPlayer) return;
-    await service.prepare();
+    await service.ensureEnabled();
   }
 
   void _showBanner(RemoteMessage message) {
