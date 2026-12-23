@@ -1,3 +1,10 @@
+## [1.82.8](https://github.com/martynvdijke/heat/compare/v1.82.7...v1.82.8) (2026-12-23)
+
+
+### Bug Fixes
+
+* **mobile:** auto-enable push once after sign-in while honoring opt-out ([#169](https://github.com/martynvdijke/heat/issues/169)) ([22be2d9](https://github.com/martynvdijke/heat/commit/22be2d9fabc63e5675ab28dd9e0427bf3455a41c))
+
 ## [1.82.7](https://github.com/martynvdijke/heat/compare/v1.82.6...v1.82.7) (2026-12-22)
 
 ## [1.82.6](https://github.com/martynvdijke/heat/compare/v1.82.5...v1.82.6) (2026-12-21)
