@@ -90,7 +90,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   /// without FCM configuration, or a denied permission, never affects login.
   Future<void> _enablePush() async {
     try {
-      await ref.read(pushServiceProvider).enable();
+      await ref.read(pushServiceProvider).ensureEnabled();
     } catch (e) {
       debugPrint('Push could not be enabled: $e');
     }
