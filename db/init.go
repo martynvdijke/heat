@@ -326,6 +326,9 @@ func Init(s *app.Server) {
 	)`)
 	srv.DB.Exec("CREATE INDEX IF NOT EXISTS idx_push_devices_active ON push_devices(active)")
 
+	// 6-character device pairing login requests (see handlers/device_auth.go).
+	EnsureDeviceAuth(srv.DB)
+
 	var count int
 	srv.DB.QueryRow("SELECT COUNT(*) FROM racers").Scan(&count)
 	if count == 0 {

@@ -391,6 +391,15 @@ func main() {
 	r.GET("/terms", h.TermsPage)
 	r.GET("/account/delete", h.AccountDeletePage)
 
+	// 6-character device pairing login (Device Pairing v1). Start and poll are
+	// public JSON with no cookies/CSRF; the browser approval page reuses the
+	// normal admin/racer sign-in and its forms are same-origin + token guarded.
+	r.POST("/auth/device/start", h.StartDeviceAuth)
+	r.POST("/auth/device/poll", h.PollDeviceAuth)
+	r.GET("/auth/device", h.DeviceApprovalPage)
+	r.POST("/auth/device/approve", middleware.CSRFMiddleware(), h.ApproveDeviceAuth)
+	r.POST("/auth/device/deny", middleware.CSRFMiddleware(), h.DenyDeviceAuth)
+
 	// Account self-service. Export and deletion authenticate with the admin
 	// session cookie, so a session revoked on delete cannot keep acting.
 	r.GET("/api/account/export", middleware.AuthMiddleware(server), h.ExportAccount)
