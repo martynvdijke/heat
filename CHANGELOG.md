@@ -1,3 +1,10 @@
+# [1.84.0](https://github.com/martynvdijke/heat/compare/v1.83.0...v1.84.0) (2026-12-24)
+
+
+### Features
+
+* **mcp:** add personal MCP server ([#170](https://github.com/martynvdijke/heat/issues/170)) ([2f22630](https://github.com/martynvdijke/heat/commit/2f2263089856ddfff0d2f8d1a7d1116b926d8374))
+
 # [1.83.0](https://github.com/martynvdijke/heat/compare/v1.82.8...v1.83.0) (2026-12-24)
 
 
