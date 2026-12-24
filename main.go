@@ -259,6 +259,7 @@ func main() {
 	server.StatsCache = racing.NewCache(300 * time.Second)
 
 	h := handlers.New(server)
+	mcpHandler := handlers.NewMCPHandler(server)
 	wsManager := ws.NewManager(server)
 
 	// Pre-parse templates at startup
@@ -360,6 +361,11 @@ func main() {
 	r.Use(metricsMiddleware())
 
 	r.GET("/ws", wsManager.HandleWebSocket)
+
+	// Read-only personal MCP server (Streamable HTTP, JSON-RPC 2.0) protected by
+	// the MCP_TOKEN bearer token. Registered for every method so non-POST gets
+	// the spec's 405 response with Allow: POST.
+	r.Any("/api/mcp", mcpHandler.Handle)
 
 	r.POST("/api/login", middleware.RateLimitMiddleware(server), h.HandleLogin)
 	r.POST("/api/logout", middleware.CSRFMiddleware(), h.HandleLogout)

@@ -10,6 +10,9 @@ services:
     restart: unless-stopped
     # OpenTelemetry configuration (optional — falls back to DB settings if unset)
     environment:
+      # Bearer token for the read-only personal MCP server at POST /api/mcp.
+      # Leave empty to disable the endpoint.
+      - MCP_TOKEN=${MCP_TOKEN:-}
       # Admin web session lifetime as a Go duration (default: 2160h = 90 days).
       - SESSION_TTL=${SESSION_TTL:-2160h}
       # OTLP endpoint for exporting traces, metrics, and logs
