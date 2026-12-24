@@ -229,6 +229,7 @@ Admins upload unofficial maps, rule sheets, and expansion files from the **Libra
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
 | `GET` | `/api/version` | No | Get application version |
+| `POST` | `/api/mcp` | Bearer (`MCP_TOKEN`) | Read-only personal MCP server (Streamable HTTP) |
 | `GET` | `/ws` | No | WebSocket endpoint for live race updates |
 | `GET` | `/docs` | No | Swagger UI documentation |
 | `GET` | `/api-docs` | No | OpenAPI spec (JSON) |
@@ -312,6 +313,57 @@ Racers can sign in with the email address on file for their racer profile (manag
 - **Telegram**: in a private chat with the bot, send `/login` and follow the prompt (or `/login you@example.com`). Once linked, `/mystats` shows career, current-season, and recent-form stats, and `/myupgrades` shows owned upgrades read-only. `/logout` unlinks the chat.
 - **Website**: visit `/me.html` and enter your email to receive a sign-in link, or open the link from the bot. `/me.html` shows personal stats plus upgrade buy/equip management.
 - **Configuration**: set `PUBLIC_BASE_URL` to the publicly reachable URL of your instance (e.g. `https://heat.example.com`) so emailed links point at the right host. When unset, links fall back to the request host — which is the localhost address when the Telegram bot requests them, so setting this is strongly recommended in production.
+
+## 🤖 MCP Server
+
+Heat exposes a personal, read-only [Model Context Protocol](https://modelcontextprotocol.io/)
+server over Streamable HTTP at `POST /api/mcp`. Authentication is a static
+bearer token from the `MCP_TOKEN` environment variable; leave it unset or empty
+to disable the endpoint (every request then receives `401`). The tools read the
+same championship data as the web UI and never expose player session tokens or
+other secrets.
+
+```bash
+# Set a long random token on the server (and in docker-compose / your .env)
+MCP_TOKEN="$(openssl rand -hex 32)"
+```
+
+Available tools:
+
+| Tool | Description |
+|---|---|
+| `list_seasons` | Championship seasons, newest first, optionally filtered by status |
+| `list_racers` | Racers with rank, points, car and team, optionally filtered by name |
+| `list_tracks` | Track catalog with country, length, lap record and board-game flag |
+| `racer_stats_by_season` | Racer stats from finalized round snapshots (all racers or one) |
+| `season_standings` | Season championship standings ordered by points |
+| `head_to_head` | Two-racer comparison: races, wins each way, average finishes |
+| `get_stats` | Consistency ratings, podium streaks and ELO ratings |
+| `list_race_history` | Archived season/oneoff races, newest first |
+
+Example OpenCode remote MCP configuration:
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "heat": {
+        "type": "remote",
+        "url": "https://heat.example.com/api/mcp",
+        "headers": {
+          "Authorization": "Bearer {file:/root/.config/opencode/secrets/heat_mcp_token}"
+        },
+        "oauth": false,
+        "disabled": false,
+        "codemode": false
+      }
+    }
+  }
+}
+```
+
+Store the same token in the referenced secret file and keep that file readable
+only by its owner (`chmod 600`).
 
 ## 🖼️ Embedding in iframes (Slidev, OBS, dashboards)
 
