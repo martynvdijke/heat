@@ -1,3 +1,10 @@
+# [1.85.0](https://github.com/martynvdijke/heat/compare/v1.84.0...v1.85.0) (2026-12-24)
+
+
+### Features
+
+* **auth:** add 6-character device pairing login ([#171](https://github.com/martynvdijke/heat/issues/171)) ([5d490d4](https://github.com/martynvdijke/heat/commit/5d490d4d79f18e3ff954e13c8a29db805ad8fb6c))
+
 # [1.84.0](https://github.com/martynvdijke/heat/compare/v1.83.0...v1.84.0) (2026-12-24)
 
 
