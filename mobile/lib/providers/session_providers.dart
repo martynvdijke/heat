@@ -2,12 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../app_navigator.dart';
 import '../services/session_store.dart';
 import '../services/api_client.dart';
+import '../services/device_pairing_client.dart';
 import 'ws_providers.dart';
 
-final sharedPrefsProvider = FutureProvider<SharedPreferences>((ref) async => SharedPreferences.getInstance());
+final sharedPrefsProvider = FutureProvider<SharedPreferences>(
+  (ref) async => SharedPreferences.getInstance(),
+);
+
+final devicePairingClientProvider = Provider<DevicePairingClient>(
+  (ref) => DevicePairingClient(),
+);
 
 final sessionStoreProvider = Provider<SessionStore>((ref) {
   throw UnimplementedError('Override in app.dart with real prefs');
@@ -41,4 +49,6 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   return client;
 });
 
-final baseUrlProvider = StateProvider<String?>((ref) => ref.watch(sessionStoreProvider).baseUrl);
+final baseUrlProvider = StateProvider<String?>(
+  (ref) => ref.watch(sessionStoreProvider).baseUrl,
+);

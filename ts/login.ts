@@ -1,6 +1,16 @@
 import './theme';
 export {}; // make this a module
 
+const nextParam = new URLSearchParams(window.location.search).get('next') || '';
+
+function postLoginTarget(): string {
+    // Only same-origin absolute paths are accepted as a return target.
+    if (nextParam.startsWith('/') && !nextParam.startsWith('//') && !nextParam.startsWith('/\\')) {
+        return nextParam;
+    }
+    return '/admin.html';
+}
+
 function showError(message: string): void {
     const existing = document.getElementById('login-error');
     if (existing) {
@@ -59,7 +69,7 @@ document.getElementById('login-form')?.addEventListener('submit', async (e: Even
         });
 
         if (res.ok) {
-            window.location.href = '/admin.html';
+            window.location.href = postLoginTarget();
             return;
         }
         showError('Invalid credentials');
