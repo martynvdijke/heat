@@ -1,3 +1,10 @@
+# [1.83.0](https://github.com/martynvdijke/heat/compare/v1.82.8...v1.83.0) (2026-12-24)
+
+
+### Features
+
+* UI/UX sweep for web and Android apps with screenshots ([4716157](https://github.com/martynvdijke/heat/commit/47161570ddf1483d0cb1bf063e34656c5b03765b))
+
 ## [1.82.8](https://github.com/martynvdijke/heat/compare/v1.82.7...v1.82.8) (2026-12-23)
 
 
