@@ -23,6 +23,15 @@ let currentLap = 0;
 let lapRecords: any[] = [];
 let hasLapData = false;
 let serverStandings: any[] = [];
+let raceActionPending = false;
+
+const lastErrorToastAt = new Map<string, number>();
+function notifyError(key: string, message: string): void {
+    const now = Date.now();
+    if (now - (lastErrorToastAt.get(key) || 0) < 15000) return;
+    lastErrorToastAt.set(key, now);
+    showToast(message, 'error');
+}
 
 // --- Inline Start Lights Widget ---
 function widgetSetLightState(lightNum: number, state: 'off' | 'red' | 'green'): void {
@@ -130,12 +139,14 @@ function connectControllerWebSocket(): void {
                     const safetyBtn = document.querySelector('[data-action="toggleSafetyCar"]') as HTMLButtonElement | null;
                     if (safetyBtn) {
                         safetyBtn.classList.toggle('active-flag', safetyActive);
-                        safetyBtn.innerHTML = safetyActive ? '<i class="fa-solid fa-car-side me-2"></i>Safety ON' : '<i class="fa-solid fa-car-side me-2"></i>Safety OFF';
+                        safetyBtn.setAttribute('aria-pressed', String(safetyActive));
+                        safetyBtn.innerHTML = safetyActive ? '<i class="fa-solid fa-car-side me-2" aria-hidden="true"></i>Safety ON' : '<i class="fa-solid fa-car-side me-2" aria-hidden="true"></i>Safety OFF';
                     }
                     const redBtn = document.querySelector('[data-action="toggleRedFlag"]') as HTMLButtonElement | null;
                     if (redBtn) {
                         redBtn.classList.toggle('active-flag', redFlagActive);
-                        redBtn.innerHTML = redFlagActive ? '<i class="fa-solid fa-circle-exclamation me-2"></i>Red Flag ON' : '<i class="fa-solid fa-circle-exclamation me-2"></i>Red Flag OFF';
+                        redBtn.setAttribute('aria-pressed', String(redFlagActive));
+                        redBtn.innerHTML = redFlagActive ? '<i class="fa-solid fa-circle-exclamation me-2" aria-hidden="true"></i>Red Flag ON' : '<i class="fa-solid fa-circle-exclamation me-2" aria-hidden="true"></i>Red Flag OFF';
                     }
                 }
             } else if (msg.type === 'error') {
@@ -177,6 +188,12 @@ function applyStandings(list: any[] | undefined): void {
 }
 
 async function postRaceAction(action: string): Promise<void> {
+    if (raceActionPending) return;
+    raceActionPending = true;
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>(
+        '[data-action="startRace"], [data-action="pauseRace"], [data-action="stopRace"]'
+    ));
+    buttons.forEach((b) => { b.disabled = true; });
     const body: Record<string, unknown> = { action };
     if (action === 'start') {
         const laps = parseInt((document.getElementById('race-laps') as HTMLInputElement | null)?.value || '');
@@ -188,53 +205,78 @@ async function postRaceAction(action: string): Promise<void> {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body)
         });
-        if (!res.ok) { showToast('Race control action failed', 'error'); return; }
+        if (!res.ok) {
+            let message = 'Race control action failed';
+            try {
+                const err = await res.json();
+                if (err?.error) message = `Race control: ${err.error}`;
+            } catch { /* ignore non-JSON errors */ }
+            showToast(message, 'error');
+            return;
+        }
         applyRaceState(await res.json());
     } catch {
         showToast('Race control action failed', 'error');
+    } finally {
+        raceActionPending = false;
+        buttons.forEach((b) => { b.disabled = false; });
     }
 }
 
 async function loadControllerData(): Promise<void> {
-    const [racersRes, tracksRes] = await Promise.all([
-        fetch('/api/racers'),
-        fetch('/api/tracks?owned=1')
-    ]);
-    controllerRacers = await racersRes.json();
-    const tracks = await tracksRes.json();
-    renderStandings();
-    populateDriverSelect();
-    const trackSelect = document.getElementById('track-select') as HTMLSelectElement;
-    const boardGame = tracks.filter((t: any) => t.is_board_game);
-    const custom = tracks.filter((t: any) => !t.is_board_game);
-    const appendGroup = (label: string, list: any[]) => {
-        if (!list.length) return;
-        const group = document.createElement('optgroup');
-        group.label = label;
-        list.forEach((t: any) => {
-            const opt = document.createElement('option');
-            opt.value = t.id;
-            opt.textContent = `${t.country} - ${t.name}`;
-            group.appendChild(opt);
-        });
-        trackSelect.appendChild(group);
-    };
-    appendGroup('Board Game', boardGame);
-    appendGroup('Custom', custom);
+    try {
+        const [racersRes, tracksRes] = await Promise.all([
+            fetch('/api/racers'),
+            fetch('/api/tracks?owned=1')
+        ]);
+        if (!racersRes.ok || !tracksRes.ok) throw new Error('Failed to load controller data');
+        controllerRacers = await racersRes.json();
+        const tracks = await tracksRes.json();
+        renderStandings();
+        populateDriverSelect();
+        const trackSelect = document.getElementById('track-select') as HTMLSelectElement;
+        const boardGame = tracks.filter((t: any) => t.is_board_game);
+        const custom = tracks.filter((t: any) => !t.is_board_game);
+        const appendGroup = (label: string, list: any[]) => {
+            if (!list.length) return;
+            const group = document.createElement('optgroup');
+            group.label = label;
+            list.forEach((t: any) => {
+                const opt = document.createElement('option');
+                opt.value = t.id;
+                opt.textContent = `${t.country} - ${t.name}`;
+                group.appendChild(opt);
+            });
+            trackSelect.appendChild(group);
+        };
+        appendGroup('Board Game', boardGame);
+        appendGroup('Custom', custom);
 
-    loadWeatherChip();
-    loadLapRecords();
-    loadNextRace();
-    renderWeatherSchedule();
+        loadWeatherChip();
+        loadLapRecords();
+        loadNextRace();
+        renderWeatherSchedule();
+    } catch {
+        notifyError('controller-load', 'Could not load race data.');
+        const list = document.getElementById('standings-list');
+        if (list) {
+            list.innerHTML = `<p class="text-center opacity-75 py-2">Could not load race data. <button type="button" class="btn btn-sm btn-outline-secondary" id="controller-retry-btn">Retry</button></p>`;
+            document.getElementById('controller-retry-btn')?.addEventListener('click', () => {
+                void loadControllerData();
+            }, { once: true });
+        }
+    }
 }
 
 async function loadLapRecords(): Promise<void> {
     try {
         const res = await fetch('/api/lap-records?race_id=0');
+        if (!res.ok) throw new Error('Failed to load lap records');
         lapRecords = await res.json();
         hasLapData = Array.isArray(lapRecords) && lapRecords.length > 0;
     } catch {
         hasLapData = false;
+        notifyError('lap-records', 'Could not load lap records.');
     }
     renderStandings();
 }
@@ -290,17 +332,17 @@ function renderStandings(): void {
                 <small class="opacity-50">${r.car_name}</small>
             </div>
             ${showGaps ? `<span class="gap-cell ${gap === 'LEAD' ? 'gap-lead' : ''}" title="Gap to leader">${gap}</span>` : ''}
-            <button class="btn btn-sm btn-outline-info ms-1" onclick="triggerBlueFlag(${r.id}, '${r.name}')" title="Blue Flag">
-                <i class="fa-solid fa-flag"></i>
+            <button class="btn btn-sm btn-outline-info ms-1" onclick="triggerBlueFlag(${r.id}, '${r.name}')" title="Blue Flag" aria-label="Blue flag">
+                <i class="fa-solid fa-flag" aria-hidden="true"></i>
             </button>
-            <button class="btn btn-sm btn-outline-secondary ms-1" onclick="triggerBlackWhiteFlag(${r.id}, '${r.name}')" title="Black & White Flag">
-                <i class="fa-solid fa-flag-checkered"></i>
+            <button class="btn btn-sm btn-outline-secondary ms-1" onclick="triggerBlackWhiteFlag(${r.id}, '${r.name}')" title="Black & White Flag" aria-label="Black and white flag">
+                <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i>
             </button>
-            <button class="btn btn-sm btn-outline-secondary ms-1" onclick="moveUp(${r.id})">
-                <i class="fa-solid fa-chevron-up"></i>
+            <button class="btn btn-sm btn-outline-secondary ms-1" onclick="moveUp(${r.id})" title="Move up" aria-label="Move driver up">
+                <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
             </button>
-            <button class="btn btn-sm btn-outline-secondary ms-1" onclick="moveDown(${r.id})">
-                <i class="fa-solid fa-chevron-down"></i>
+            <button class="btn btn-sm btn-outline-secondary ms-1" onclick="moveDown(${r.id})" title="Move down" aria-label="Move driver down">
+                <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
             </button>
         </div>
     `;
@@ -318,6 +360,13 @@ function pauseRace(): void {
 
 function stopRace(): void {
     postRaceAction('stop');
+}
+
+function confirmStopRace(): void {
+    if (raceActionPending) return;
+    if (confirm('Stop the race? The timer will end and race control returns to ready.')) {
+        stopRace();
+    }
 }
 
 function updateStatus(): void {
@@ -397,28 +446,30 @@ let redFlagActive = false;
 function toggleSafetyCar(btn: HTMLButtonElement): void {
     safetyActive = !safetyActive;
     btn.classList.toggle('active-flag', safetyActive);
+    btn.setAttribute('aria-pressed', String(safetyActive));
     btn.innerHTML = safetyActive
-        ? '<i class="fa-solid fa-car-side me-2"></i>Safety ON'
-        : '<i class="fa-solid fa-car-side me-2"></i>Safety OFF';
-    broadcastMessage({ type: 'flag', flag: safetyActive ? 'safety' : 'clear', state: safetyActive ? 'on' : 'off' });
+        ? '<i class="fa-solid fa-car-side me-2" aria-hidden="true"></i>Safety ON'
+        : '<i class="fa-solid fa-car-side me-2" aria-hidden="true"></i>Safety OFF';
+    void broadcastMessage({ type: 'flag', flag: safetyActive ? 'safety' : 'clear', state: safetyActive ? 'on' : 'off' });
 }
 
 function toggleRedFlag(btn: HTMLButtonElement): void {
     redFlagActive = !redFlagActive;
     btn.classList.toggle('active-flag', redFlagActive);
+    btn.setAttribute('aria-pressed', String(redFlagActive));
     btn.innerHTML = redFlagActive
-        ? '<i class="fa-solid fa-circle-exclamation me-2"></i>Red Flag ON'
-        : '<i class="fa-solid fa-circle-exclamation me-2"></i>Red Flag OFF';
-    broadcastMessage({ type: 'flag', flag: redFlagActive ? 'red' : 'clear', state: redFlagActive ? 'on' : 'off' });
+        ? '<i class="fa-solid fa-circle-exclamation me-2" aria-hidden="true"></i>Red Flag ON'
+        : '<i class="fa-solid fa-circle-exclamation me-2" aria-hidden="true"></i>Red Flag OFF';
+    void broadcastMessage({ type: 'flag', flag: redFlagActive ? 'red' : 'clear', state: redFlagActive ? 'on' : 'off' });
 }
 
 function triggerYellowFlag(): void {
-    broadcastMessage({ type: 'flag', flag: 'yellow', state: 'on' });
+    void broadcastMessage({ type: 'flag', flag: 'yellow', state: 'on' });
     setTimeout(() => broadcastMessage({ type: 'flag', flag: 'yellow', state: 'off' }), 5000);
 }
 
 function triggerChequeredFlag(): void {
-    broadcastMessage({ type: 'flag', flag: 'chequered', state: 'on' });
+    void broadcastMessage({ type: 'flag', flag: 'chequered', state: 'on' });
     setTimeout(() => broadcastMessage({ type: 'flag', flag: 'chequered', state: 'off' }), 8000);
 }
 
@@ -435,7 +486,7 @@ function populateDriverSelect(): void {
     }
 }
 
-function sendCommentary(): void {
+async function sendCommentary(): Promise<void> {
     const messageInput = document.getElementById('commentary-message') as HTMLInputElement;
     const message = (messageInput?.value || '').trim();
     if (!message) {
@@ -445,34 +496,35 @@ function sendCommentary(): void {
     const select = document.getElementById('commentary-racer-select') as HTMLSelectElement;
     const racerId = select ? parseInt(select.value) : 0;
     const lap = parseInt((document.getElementById('record-lap-number') as HTMLInputElement)?.value || '0') || 0;
-    fetch('/api/commentary', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ race_id: 0, lap, racer_id: racerId || undefined, message })
-    })
-        .then(res => {
-            if (!res.ok) throw new Error('Failed to send commentary');
-            if (messageInput) messageInput.value = '';
-            if (select) select.value = '';
-            showToast('Commentary sent', 'success');
-        })
-        .catch(() => showToast('Failed to send commentary', 'error'));
+    try {
+        const res = await fetch('/api/commentary', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ race_id: 0, lap, racer_id: racerId || undefined, message })
+        });
+        if (!res.ok) throw new Error('Failed to send commentary');
+        if (messageInput) messageInput.value = '';
+        if (select) select.value = '';
+        showToast('Commentary sent', 'success');
+    } catch {
+        showToast('Failed to send commentary', 'error');
+    }
 }
 
-function sendBlueFlag(): void {
+async function sendBlueFlag(): Promise<void> {
     const select = document.getElementById('flag-driver-select') as HTMLSelectElement;
     const id = parseInt(select.value);
     if (!id) { showToast('Select a driver first', 'warning'); return; }
     const name = select.options[select.selectedIndex]?.text || '';
-    broadcastMessage({ type: 'flag', flag: 'blue', racer_id: id, racer_name: name });
+    await broadcastMessage({ type: 'flag', flag: 'blue', racer_id: id, racer_name: name });
 }
 
-function sendBlackWhiteFlag(): void {
+async function sendBlackWhiteFlag(): Promise<void> {
     const select = document.getElementById('flag-driver-select') as HTMLSelectElement;
     const id = parseInt(select.value);
     if (!id) { showToast('Select a driver first', 'warning'); return; }
     const name = select.options[select.selectedIndex]?.text || '';
-    broadcastMessage({ type: 'flag', flag: 'blackwhite', racer_id: id, racer_name: name });
+    await broadcastMessage({ type: 'flag', flag: 'blackwhite', racer_id: id, racer_name: name });
 }
 
 let wledEnabled = false;
@@ -483,63 +535,86 @@ function renderWLEDButton(): void {
     if (!btn) return;
     btn.disabled = !wledEnabled;
     btn.classList.toggle('active-flag', wledArmed);
+    btn.setAttribute('aria-label', 'Toggle WLED light sync');
+    btn.setAttribute('aria-pressed', String(wledArmed));
     btn.innerHTML = wledArmed
-        ? '<i class="fa-solid fa-lightbulb me-2"></i>WLED Sync ON'
-        : '<i class="fa-solid fa-lightbulb me-2"></i>WLED Sync OFF';
+        ? '<i class="fa-solid fa-lightbulb me-2" aria-hidden="true"></i>WLED Sync ON'
+        : '<i class="fa-solid fa-lightbulb me-2" aria-hidden="true"></i>WLED Sync OFF';
 }
 
 function loadWLEDStatus(): void {
     fetch('/api/wled/status')
-        .then(res => res.json())
+        .then(res => {
+            if (!res.ok) throw new Error('WLED status failed');
+            return res.json();
+        })
         .then((data: { enabled: boolean; armed: boolean }) => {
             wledEnabled = !!data.enabled;
             wledArmed = !!data.armed;
             renderWLEDButton();
         })
-        .catch(() => {});
+        .catch(() => {
+            notifyError('wled-status', 'Could not load WLED sync status.');
+        });
 }
 
-function toggleWLED(): void {
+let wledPending = false;
+async function toggleWLED(): Promise<void> {
+    if (wledPending) return;
     if (!wledEnabled) {
         showToast('Enable WLED in admin settings first', 'warning');
         return;
     }
+    wledPending = true;
+    const btn = document.getElementById('wled-arm-btn') as HTMLButtonElement | null;
     wledArmed = !wledArmed;
     renderWLEDButton();
-    fetch('/api/wled/arm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ armed: wledArmed })
-    })
-        .then(res => { if (!res.ok) throw new Error(); })
-        .catch(() => {
-            wledArmed = !wledArmed;
-            renderWLEDButton();
-            showToast('Failed to toggle WLED sync', 'error');
+    if (btn) btn.disabled = true;
+    try {
+        const res = await fetch('/api/wled/arm', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ armed: wledArmed })
         });
+        if (!res.ok) throw new Error('WLED arm failed');
+    } catch {
+        wledArmed = !wledArmed;
+        showToast('Failed to toggle WLED sync', 'error');
+    } finally {
+        wledPending = false;
+        renderWLEDButton();
+    }
 }
 
-function triggerBlueFlag(id: number, name: string): void {    broadcastMessage({ type: 'flag', flag: 'blue', racer_id: id, racer_name: name });
+function triggerBlueFlag(id: number, name: string): void {
+    void broadcastMessage({ type: 'flag', flag: 'blue', racer_id: id, racer_name: name });
 }
 
 function triggerBlackWhiteFlag(id: number, name: string): void {
-    broadcastMessage({ type: 'flag', flag: 'blackwhite', racer_id: id, racer_name: name });
+    void broadcastMessage({ type: 'flag', flag: 'blackwhite', racer_id: id, racer_name: name });
 }
 
-function saveRaceSettings(): void {
+async function saveRaceSettings(): Promise<void> {
     const track = (document.getElementById('track-select') as HTMLSelectElement).value;
     const laps = parseInt((document.getElementById('race-laps') as HTMLInputElement).value) || 53;
     const name = (document.getElementById('race-name') as HTMLInputElement).value;
-    fetch('/api/race-info', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            track_id: track || 'monza',
-            laps: laps,
-            name: name,
-            is_oneoff: (document.getElementById('race-type') as HTMLSelectElement).value === 'oneoff'
-        })
-    }).then(() => loadNextRace());
+    try {
+        const res = await fetch('/api/race-info', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                track_id: track || 'monza',
+                laps: laps,
+                name: name,
+                is_oneoff: (document.getElementById('race-type') as HTMLSelectElement).value === 'oneoff'
+            })
+        });
+        if (!res.ok) throw new Error('Failed to save race settings');
+        await loadNextRace();
+        showToast('Race settings saved', 'success');
+    } catch {
+        showToast('Failed to save race settings', 'error');
+    }
 }
 
 // Next-race countdown
@@ -564,14 +639,15 @@ function renderNextRace(nextRaceDate: string): void {
 async function loadNextRace(): Promise<void> {
     try {
         const res = await fetch('/api/race-info');
+        if (!res.ok) throw new Error('Failed to load next race');
         const info = await res.json();
         renderNextRace(info.next_race_date || '');
     } catch {
-        // ignore fetch errors; countdown stays hidden
+        notifyError('next-race', 'Could not load next race schedule.');
     }
 }
 
-function saveRaceResult(): void {
+async function saveRaceResult(): Promise<void> {
     const raceType = (document.getElementById('race-type') as HTMLSelectElement).value;
     const results = controllerRacers.map(r => ({
         racer_id: r.id,
@@ -581,23 +657,27 @@ function saveRaceResult(): void {
         fastestLap: r.position === 1,
         finished: true
     }));
-    fetch('/api/race-history', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            name: (document.getElementById('race-name') as HTMLInputElement).value || `Race ${new Date().toLocaleDateString()}`,
-            race_date: new Date().toISOString().split('T')[0],
-            country: ((document.getElementById('track-select') as HTMLSelectElement).selectedOptions[0]?.text?.split(' - ')[0]) || 'Unknown',
-            track: ((document.getElementById('track-select') as HTMLSelectElement).selectedOptions[0]?.text?.split(' - ')[1]) || 'Unknown',
-            track_id: (document.getElementById('track-select') as HTMLSelectElement).value || 'monza',
-            total_laps: parseInt((document.getElementById('race-laps') as HTMLInputElement).value) || 53,
-            race_type: raceType,
-            results: results
-        })
-    }).then(() => {
+    try {
+        const res = await fetch('/api/race-history', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name: (document.getElementById('race-name') as HTMLInputElement).value || `Race ${new Date().toLocaleDateString()}`,
+                race_date: new Date().toISOString().split('T')[0],
+                country: ((document.getElementById('track-select') as HTMLSelectElement).selectedOptions[0]?.text?.split(' - ')[0]) || 'Unknown',
+                track: ((document.getElementById('track-select') as HTMLSelectElement).selectedOptions[0]?.text?.split(' - ')[1]) || 'Unknown',
+                track_id: (document.getElementById('track-select') as HTMLSelectElement).value || 'monza',
+                total_laps: parseInt((document.getElementById('race-laps') as HTMLInputElement).value) || 53,
+                race_type: raceType,
+                results: results
+            })
+        });
+        if (!res.ok) throw new Error('Failed to save race history');
         showToast('Race saved to history!', 'success');
         stopRace();
-    });
+    } catch {
+        notifyError('save-result', 'Failed to save race to history.');
+    }
 }
 
 function discardRace(): void {
@@ -607,43 +687,56 @@ function discardRace(): void {
 }
 
 async function archiveCurrentSeason(): Promise<void> {
-    const res = await fetch('/api/seasons');
-    const seasons = await res.json();
-    const active = Array.isArray(seasons) ? seasons.find((s: any) => s.status === 'active') : null;
-    if (!active) {
-        if (!confirm('No active season found. Create a new one?')) return;
-        const name = prompt('Season name:', `Season ${new Date().getFullYear()}`);
-        if (!name) return;
-        const createRes = await fetch('/api/seasons', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name })
-        });
-        if (!createRes.ok) { showToast('Failed to create season', 'error'); return; }
-        showToast('Season created! You can now archive it when ready.', 'success');
-        return;
-    }
-    if (!confirm(`Archive "${active.name}"? This will end the season.`)) return;
-    const archiveRes = await fetch(`/api/seasons/archive?id=${active.id}`, { method: 'POST' });
-    if (archiveRes.ok) {
-        showToast(`Season "${active.name}" archived!`, 'success');
-    } else {
+    try {
+        const res = await fetch('/api/seasons');
+        if (!res.ok) throw new Error('Failed to load seasons');
+        const seasons = await res.json();
+        const active = Array.isArray(seasons) ? seasons.find((s: any) => s.status === 'active') : null;
+        if (!active) {
+            if (!confirm('No active season found. Create a new one?')) return;
+            const name = prompt('Season name:', `Season ${new Date().getFullYear()}`);
+            if (!name) return;
+            const createRes = await fetch('/api/seasons', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name })
+            });
+            if (!createRes.ok) { showToast('Failed to create season', 'error'); return; }
+            showToast('Season created! You can now archive it when ready.', 'success');
+            return;
+        }
+        if (!confirm(`Archive "${active.name}"? This will end the season.`)) return;
+        const archiveRes = await fetch(`/api/seasons/archive?id=${active.id}`, { method: 'POST' });
+        if (archiveRes.ok) {
+            showToast(`Season "${active.name}" archived!`, 'success');
+        } else {
+            showToast('Failed to archive season', 'error');
+        }
+    } catch {
         showToast('Failed to archive season', 'error');
     }
 }
 
 async function takeRoundSnapshot(): Promise<void> {
-    const name = (document.getElementById('race-name') as HTMLInputElement).value || `Round ${new Date().toLocaleDateString()}`;
-    const res = await fetch('/api/rounds', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ race_name: name, round: 0 })
-    });
-    if (res.ok) {
-        showToast('Round snapshot saved!', 'success');
-    } else {
-        const err = await res.json();
-        showToast('Failed: ' + (err.error || 'Unknown error'), 'error');
+    try {
+        const name = (document.getElementById('race-name') as HTMLInputElement).value || `Round ${new Date().toLocaleDateString()}`;
+        const res = await fetch('/api/rounds', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ race_name: name, round: 0 })
+        });
+        if (res.ok) {
+            showToast('Round snapshot saved!', 'success');
+        } else {
+            let message = 'Unknown error';
+            try {
+                const err = await res.json();
+                if (err?.error) message = err.error;
+            } catch { /* ignore */ }
+            showToast('Failed: ' + message, 'error');
+        }
+    } catch {
+        showToast('Failed to save round snapshot', 'error');
     }
 }
 
@@ -652,12 +745,18 @@ function getPointsForPosition(pos: number): number {
     return points[pos - 1] || 0;
 }
 
-function broadcastMessage(msg: Record<string, unknown>): void {
-    fetch('/api/flags', {
+function broadcastMessage(msg: Record<string, unknown>): Promise<void> {
+    return fetch('/api/flags', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(msg)
-    });
+    })
+        .then((res) => {
+            if (!res.ok) throw new Error('Flag broadcast failed');
+        })
+        .catch(() => {
+            notifyError('flag-broadcast', 'Could not send race control update.');
+        });
 }
 
 // Weather
@@ -671,12 +770,13 @@ function renderWeatherChip(condition: string): void {
 async function loadWeatherChip(): Promise<void> {
     try {
         const res = await fetch('/api/weather?race_id=0');
+        if (!res.ok) throw new Error('Failed to load weather');
         const weather = await res.json();
         if (Array.isArray(weather) && weather.length) {
             renderWeatherChip(weather[weather.length - 1].condition);
         }
     } catch {
-        // ignore fetch errors; chip keeps its default
+        notifyError('weather-chip', 'Could not load current weather.');
     }
 }
 
@@ -688,14 +788,19 @@ async function setWeather(): Promise<void> {
     if (lapEnd < lapStart) lapEnd = lapStart;
     const gripMap: Record<string, number> = { dry: 1.0, damp: 0.85, wet: 0.7, torrential: 0.5 };
 
-    await fetch('/api/weather', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ race_id: 0, condition, lap_start: lapStart, lap_end: lapEnd, grip_modifier: gripMap[condition] || 1.0 })
-    });
-
-    document.getElementById('current-weather')!.textContent = `Current: ${weatherNames[condition] || condition}`;
-    renderWeatherChip(condition);
-    renderWeatherSchedule();
+    try {
+        const res = await fetch('/api/weather', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ race_id: 0, condition, lap_start: lapStart, lap_end: lapEnd, grip_modifier: gripMap[condition] || 1.0 })
+        });
+        if (!res.ok) throw new Error('Failed to set weather');
+        document.getElementById('current-weather')!.textContent = `Current: ${weatherNames[condition] || condition}`;
+        renderWeatherChip(condition);
+        renderWeatherSchedule();
+        showToast('Weather updated', 'success');
+    } catch {
+        showToast('Failed to set weather', 'error');
+    }
 }
 
 async function renderWeatherSchedule(): Promise<void> {
@@ -703,6 +808,7 @@ async function renderWeatherSchedule(): Promise<void> {
     if (!el) return;
     try {
         const res = await fetch('/api/weather?race_id=0');
+        if (!res.ok) throw new Error('Failed to load weather schedule');
         const entries: any[] = await res.json();
         if (!Array.isArray(entries) || entries.length === 0) { el.textContent = ''; return; }
         const sorted = [...entries].sort((a: any, b: any) => a.lap_start - b.lap_start);
@@ -713,24 +819,32 @@ async function renderWeatherSchedule(): Promise<void> {
         if (active.length) parts.push(`Active: ${active.map((e: any) => `${weatherNames[e.condition] || e.condition} (${e.lap_start}–${e.lap_end === 999 ? '∞' : e.lap_end})`).join(', ')}`);
         if (upcoming.length) parts.push(`Upcoming: ${upcoming.map((e: any) => `${weatherNames[e.condition] || e.condition} at lap ${e.lap_start}`).join(', ')}`);
         el.textContent = parts.join(' · ') || sorted.map((e: any) => `${weatherNames[e.condition] || e.condition} ${e.lap_start}–${e.lap_end === 999 ? '∞' : e.lap_end}`).join(' · ');
-    } catch { /* ignore */ }
+    } catch {
+        notifyError('weather-schedule', 'Could not load weather schedule.');
+    }
 }
 
 // Turbo tracking
 async function refreshTurboLog(): Promise<void> {
-    const res = await fetch('/api/turbo-logs');
-    const logs = await res.json();
-    const list = document.getElementById('turbo-list')!;
-    if (!logs.length) {
-        list.innerHTML = '<p class="text-center opacity-50">No turbo used yet</p>';
-        return;
+    try {
+        const res = await fetch('/api/turbo-logs');
+        if (!res.ok) throw new Error('Failed to load turbo logs');
+        const logs = await res.json();
+        const list = document.getElementById('turbo-list');
+        if (!list) return;
+        if (!logs.length) {
+            list.innerHTML = '<p class="text-center opacity-50">No turbo used yet</p>';
+            return;
+        }
+        list.innerHTML = logs.map((l: any) =>
+            `<div class="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-25">
+                <span>${getRacerName(l.racer_id)}</span>
+                <span class="badge bg-success">Lap ${l.lap} x${l.times_used}</span>
+            </div>`
+        ).join('');
+    } catch {
+        notifyError('turbo-log', 'Could not refresh turbo log.');
     }
-    list.innerHTML = logs.map((l: any) =>
-        `<div class="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-25">
-            <span>${getRacerName(l.racer_id)}</span>
-            <span class="badge bg-success">Lap ${l.lap} x${l.times_used}</span>
-        </div>`
-    ).join('');
 }
 
 function getRacerName(id: number): string {
@@ -740,20 +854,26 @@ function getRacerName(id: number): string {
 
 // Gear log
 async function refreshGearLog(): Promise<void> {
-    const res = await fetch('/api/gear-shifts');
-    const shifts = await res.json();
-    const log = document.getElementById('gear-log')!;
-    if (!shifts.length) {
-        log.innerHTML = '<p class="text-center opacity-50">No shifts reported</p>';
-        return;
+    try {
+        const res = await fetch('/api/gear-shifts');
+        if (!res.ok) throw new Error('Failed to load gear shifts');
+        const shifts = await res.json();
+        const log = document.getElementById('gear-log');
+        if (!log) return;
+        if (!shifts.length) {
+            log.innerHTML = '<p class="text-center opacity-50">No shifts reported</p>';
+            return;
+        }
+        const recent = shifts.slice(-20).reverse();
+        log.innerHTML = recent.map((s: any) =>
+            `<div class="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-25">
+                <span>${getRacerName(s.racer_id)}</span>
+                <span>Lap ${s.lap}: Gear ${s.gear} ${s.stress ? `+${s.stress} Stress` : ''}</span>
+            </div>`
+        ).join('');
+    } catch {
+        notifyError('gear-log', 'Could not refresh gear shift log.');
     }
-    const recent = shifts.slice(-20).reverse();
-    log.innerHTML = recent.map((s: any) =>
-        `<div class="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-25">
-            <span>${getRacerName(s.racer_id)}</span>
-            <span>Lap ${s.lap}: Gear ${s.gear} ${s.stress ? `+${s.stress} Stress` : ''}</span>
-        </div>`
-    ).join('');
 }
 
 // Lap recording
@@ -764,14 +884,18 @@ async function recordCurrentLap(): Promise<void> {
         racer_id: r.id, position: r.position, gear_used: 0, heat_generated: 0, turbo_used: false
     }));
 
-    await fetch('/api/lap-records/batch', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ race_id: 0, lap: lapNum, records })
-    });
-
-    (document.getElementById('record-lap-number') as HTMLInputElement).value = (lapNum + 1).toString();
-    document.getElementById('current-lap')!.textContent = lapNum.toString();
-    loadLapRecords();
+    try {
+        const res = await fetch('/api/lap-records/batch', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ race_id: 0, lap: lapNum, records })
+        });
+        if (!res.ok) throw new Error('Failed to record lap');
+        (document.getElementById('record-lap-number') as HTMLInputElement).value = (lapNum + 1).toString();
+        document.getElementById('current-lap')!.textContent = lapNum.toString();
+        await loadLapRecords();
+    } catch {
+        showToast('Failed to record lap', 'error');
+    }
 }
 
 // Race events
@@ -782,48 +906,65 @@ async function addRaceEvent(): Promise<void> {
     if (!racerId) { showToast('Select a driver', 'warning'); return; }
     const lap = parseInt((document.getElementById('record-lap-number') as HTMLInputElement).value) || 1;
 
-    await fetch('/api/race-events', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ race_id: 0, lap, event_type: eventType, racer_id: racerId })
-    });
-    refreshRaceEvents();
+    try {
+        const res = await fetch('/api/race-events', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ race_id: 0, lap, event_type: eventType, racer_id: racerId })
+        });
+        if (!res.ok) throw new Error('Failed to add race event');
+        await refreshRaceEvents();
+    } catch {
+        showToast('Failed to add race event', 'error');
+    }
 }
 
 async function refreshRaceEvents(): Promise<void> {
-    const res = await fetch('/api/race-events?race_id=0');
-    const events = await res.json();
-    const log = document.getElementById('race-event-log')!;
-    if (!events.length) {
-        log.innerHTML = '<p class="text-center opacity-50">No events</p>';
-        return;
+    try {
+        const res = await fetch('/api/race-events?race_id=0');
+        if (!res.ok) throw new Error('Failed to load race events');
+        const events = await res.json();
+        const log = document.getElementById('race-event-log');
+        if (!log) return;
+        if (!events.length) {
+            log.innerHTML = '<p class="text-center opacity-50">No events</p>';
+            return;
+        }
+        const recent = events.slice(-10).reverse();
+        const eventIcons: Record<string, string> = {
+            overtake: '🏎️', crash: '💥', spin: '🔄', safety_car: '🚗', pit_stop: '🔧'
+        };
+        log.innerHTML = recent.map((e: any) =>
+            `<div class="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-25">
+                <span>${eventIcons[e.event_type] || '📌'} ${getRacerName(e.racer_id)}</span>
+                <small class="opacity-75">Lap ${e.lap} - ${e.event_type}</small>
+            </div>`
+        ).join('');
+    } catch {
+        notifyError('race-events', 'Could not refresh race events.');
     }
-    const recent = events.slice(-10).reverse();
-    const eventIcons: Record<string, string> = {
-        overtake: '🏎️', crash: '💥', spin: '🔄', safety_car: '🚗', pit_stop: '🔧'
-    };
-    log.innerHTML = recent.map((e: any) =>
-        `<div class="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-25">
-            <span>${eventIcons[e.event_type] || '📌'} ${getRacerName(e.racer_id)}</span>
-            <small class="opacity-75">Lap ${e.lap} - ${e.event_type}</small>
-        </div>`
-    ).join('');
 }
 
 // Player sessions
 async function refreshPlayerSessions(): Promise<void> {
-    const res = await fetch('/api/player-sessions');
-    const sessions = await res.json();
-    const div = document.getElementById('connected-players')!;
-    if (!Array.isArray(sessions) || !sessions.length) {
-        div.innerHTML = '<p class="text-center opacity-50">No players connected</p>';
-        return;
+    try {
+        const res = await fetch('/api/player-sessions');
+        if (!res.ok) throw new Error('Failed to load player sessions');
+        const sessions = await res.json();
+        const div = document.getElementById('connected-players');
+        if (!div) return;
+        if (!Array.isArray(sessions) || !sessions.length) {
+            div.innerHTML = '<p class="text-center opacity-50">No players connected</p>';
+            return;
+        }
+        div.innerHTML = sessions.map((s: any) =>
+            `<div class="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-25">
+                <span><i class="fa-solid fa-user me-1" aria-hidden="true"></i>${s.racer_name}</span>
+                <small class="opacity-75">${s.device_name || ''} ${s.last_seen ? '· ' + s.last_seen : ''}</small>
+            </div>`
+        ).join('');
+    } catch {
+        notifyError('player-sessions', 'Could not refresh connected players.');
     }
-    div.innerHTML = sessions.map((s: any) =>
-        `<div class="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-25">
-            <span><i class="fa-solid fa-user me-1"></i>${s.racer_name}</span>
-            <small class="opacity-75">${s.device_name || ''} ${s.last_seen ? '· ' + s.last_seen : ''}</small>
-        </div>`
-    ).join('');
 }
 
 // Periodic refresh
@@ -834,16 +975,21 @@ setInterval(refreshPlayerSessions, 5000);
 
 // Sound FX
 async function playSound(sound: string): Promise<void> {
-    await fetch('/api/sound', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sound })
-    });
+    try {
+        const res = await fetch('/api/sound', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sound })
+        });
+        if (!res.ok) throw new Error('Sound request failed');
+    } catch {
+        notifyError('sound', 'Could not play sound.');
+    }
 }
 
 // Onclick delegation: map data-action attributes to module-scoped function calls
 // Replaces previously inline onclick attributes in controller.html
-const actionHandlers: Record<string, () => void> = {
-    startRace, pauseRace, stopRace,
+const actionHandlers: Record<string, () => void | Promise<void>> = {
+    startRace, pauseRace, stopRace: confirmStopRace,
     shuffleGrid, triggerYellowFlag, triggerChequeredFlag,
     takeRoundSnapshot, sendBlueFlag, sendBlackWhiteFlag,
     addRaceEvent, recordCurrentLap, setWeather,
@@ -851,10 +997,10 @@ const actionHandlers: Record<string, () => void> = {
     sendCommentary,
     triggerStartLights: () => {
         const fn = (window as any).triggerStartLights;
-        if (fn) fn();
+        if (fn) return fn() as Promise<void>;
     },
     abortStartLights: () => {
-        broadcastMessage({ type: 'flag', flag: 'startlights', state: 'abort' });
+        void broadcastMessage({ type: 'flag', flag: 'startlights', state: 'abort' });
         startLightsEngine.abortSequence();
         updateAbortButton();
     },
@@ -875,20 +1021,63 @@ document.addEventListener('click', (e: Event) => {
         return;
     }
     if (action === 'toggleWLED') {
-        toggleWLED();
+        void toggleWLED();
         return;
     }
     if (action === 'playSound') {
-        playSound(target.getAttribute('data-value') || 'engine');
+        void playSound(target.getAttribute('data-value') || 'engine');
         return;
     }
 
     const handler = actionHandlers[action];
     if (handler) {
         e.preventDefault();
-        handler();
+        if (target.dataset.pending === '1') return;
+        const result = handler();
+        if (result && typeof (result as Promise<void>).then === 'function') {
+            target.dataset.pending = '1';
+            if (target instanceof HTMLButtonElement) target.disabled = true;
+            Promise.resolve(result).finally(() => {
+                delete target.dataset.pending;
+                if (target instanceof HTMLButtonElement) target.disabled = false;
+            });
+        }
     }
 });
+
+function isTypingTarget(target: EventTarget | null): boolean {
+    const el = target as HTMLElement | null;
+    if (!el) return false;
+    if (el.isContentEditable) return true;
+    const tag = el.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
+document.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (isTypingTarget(e.target)) return;
+    const el = e.target as HTMLElement | null;
+    if (el && el.closest('button, a, [role="button"]')) return;
+
+    if (e.code === 'Space' || e.key === ' ') {
+        e.preventDefault();
+        if (raceState === 'racing' || raceState === 'paused') pauseRace();
+        else startRace();
+    } else if (e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        confirmStopRace();
+    } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        triggerYellowFlag();
+        showToast('Yellow flag shown', 'info');
+    }
+});
+
+// Expose handlers used by inline onclick attributes in rendered standings rows
+(window as any).triggerBlueFlag = triggerBlueFlag;
+(window as any).triggerBlackWhiteFlag = triggerBlackWhiteFlag;
+(window as any).moveUp = moveUp;
+(window as any).moveDown = moveDown;
 
 // Live commentary feed in the Tracking card.
 const commentaryFeedEl = document.getElementById('commentary-feed');
@@ -897,7 +1086,6 @@ if (commentaryFeedEl) {
     controllerCommentary.start();
 }
 
-loadControllerData();
+void loadControllerData();
 connectControllerWebSocket();
 loadWLEDStatus();
-

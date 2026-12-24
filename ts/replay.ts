@@ -16,42 +16,85 @@ let replayLaps: Map<number, any[]> = new Map();
 let replayPlaying = false;
 let replayInterval: ReturnType<typeof setInterval> | null = null;
 
+function showReplayError(message: string, retry?: () => void): void {
+    const container = document.getElementById('replay-positions');
+    if (!container) return;
+    container.innerHTML = `<div class="text-center py-3">
+        <p class="opacity-75 mb-2">${message}</p>
+        ${retry ? '<button type="button" class="btn btn-sm btn-outline-danger" id="replay-retry-btn">Retry</button>' : ''}
+    </div>`;
+    if (retry) {
+        document.getElementById('replay-retry-btn')?.addEventListener('click', retry, { once: true });
+    }
+}
+
 async function loadReplayRaces(): Promise<void> {
-    const res = await fetch('/api/race-history');
-    replayRaces = await res.json();
     const select = document.getElementById('replay-race-select') as HTMLSelectElement;
-    replayRaces.forEach(r => {
-        const opt = document.createElement('option');
-        opt.value = r.id.toString();
-        opt.textContent = `${r.race_date || '?'} - ${r.track || r.name}`;
-        select.appendChild(opt);
-    });
+    try {
+        const res = await fetch('/api/race-history');
+        if (!res.ok) throw new Error('Failed to load races');
+        replayRaces = await res.json();
+        select.innerHTML = '<option value="">Select a race...</option>';
+        if (!replayRaces.length) {
+            select.options[0].textContent = 'No races available';
+            return;
+        }
+        replayRaces.forEach(r => {
+            const opt = document.createElement('option');
+            opt.value = r.id.toString();
+            opt.textContent = `${r.race_date || '?'} - ${r.track || r.name}`;
+            select.appendChild(opt);
+        });
+    } catch {
+        select.innerHTML = '<option value="">Could not load races</option>';
+        showReplayError('Could not load the race list.', () => { void loadReplayRaces(); });
+    }
 }
 
 async function selectReplayRace(): Promise<void> {
     const select = document.getElementById('replay-race-select') as HTMLSelectElement;
     const id = parseInt(select.value);
-    if (!id) return;
+    if (!id) {
+        currentReplayRace = null;
+        replayLaps.clear();
+        document.getElementById('replay-timeline')!.innerHTML = '';
+        document.getElementById('replay-lap-display')!.textContent = 'Lap 0 / 0';
+        document.getElementById('replay-positions')!.innerHTML = '<p class="text-center opacity-50">Select a race to begin</p>';
+        document.getElementById('replay-events')!.innerHTML = '<p class="text-center opacity-50">No events</p>';
+        ['replay-avg-pos', 'replay-most-overtakes', 'replay-total-turbo', 'replay-total-heat'].forEach(elId => {
+            const el = document.getElementById(elId);
+            if (el) el.textContent = '-';
+        });
+        return;
+    }
 
     currentReplayRace = replayRaces.find(r => r.id === id) || null;
     if (!currentReplayRace) return;
 
-    // Load lap records
-    const lapRes = await fetch(`/api/lap-records?race_id=${id}`);
-    const records = await lapRes.json();
+    const positions = document.getElementById('replay-positions');
+    if (positions) positions.innerHTML = '<p class="text-center opacity-50">Loading race data...</p>';
 
-    replayLaps.clear();
-    records.forEach((r: any) => {
-        if (!replayLaps.has(r.lap_number)) {
-            replayLaps.set(r.lap_number, []);
-        }
-        replayLaps.get(r.lap_number)!.push(r);
-    });
+    try {
+        // Load lap records
+        const lapRes = await fetch(`/api/lap-records?race_id=${id}`);
+        if (!lapRes.ok) throw new Error('Failed to load lap records');
+        const records = await lapRes.json();
 
-    currentReplayLap = 1;
-    renderTimeline();
-    renderReplayLap(currentReplayLap);
-    renderReplayStats();
+        replayLaps.clear();
+        records.forEach((r: any) => {
+            if (!replayLaps.has(r.lap_number)) {
+                replayLaps.set(r.lap_number, []);
+            }
+            replayLaps.get(r.lap_number)!.push(r);
+        });
+
+        currentReplayLap = 1;
+        renderTimeline();
+        renderReplayLap(currentReplayLap);
+        renderReplayStats();
+    } catch {
+        showReplayError('Could not load replay data for this race.', () => { void selectReplayRace(); });
+    }
 }
 
 function renderTimeline(): void {
@@ -91,7 +134,10 @@ function renderReplayLap(lap: number): void {
 
     // Load events for this lap
     fetch(`/api/race-events?race_id=${currentReplayRace.id}`)
-        .then(r => r.json())
+        .then(r => {
+            if (!r.ok) throw new Error('Failed to load events');
+            return r.json();
+        })
         .then(events => {
             const lapEvents = events.filter((e: any) => e.lap === lap);
             const el = document.getElementById('replay-events')!;
@@ -112,6 +158,12 @@ function renderReplayLap(lap: number): void {
                     el.prepend(div);
                 }
             });
+        })
+        .catch(() => {
+            const el = document.getElementById('replay-events');
+            if (el && !el.children.length) {
+                el.innerHTML = '<p class="text-center opacity-50">Could not load events</p>';
+            }
         });
 }
 
@@ -161,12 +213,14 @@ function toggleReplayPlay(): void {
     if (replayPlaying) {
         replayPlaying = false;
         clearInterval(replayInterval!);
-        btn.innerHTML = '<i class="fa-solid fa-play"></i>';
+        btn.innerHTML = '<i class="fa-solid fa-play" aria-hidden="true"></i>';
         btn.className = 'btn btn-success';
+        btn.setAttribute('aria-label', 'Play replay');
     } else {
         replayPlaying = true;
-        btn.innerHTML = '<i class="fa-solid fa-pause"></i>';
+        btn.innerHTML = '<i class="fa-solid fa-pause" aria-hidden="true"></i>';
         btn.className = 'btn btn-warning';
+        btn.setAttribute('aria-label', 'Pause replay');
         replayInterval = setInterval(() => {
             replayNextLap();
             const totalLaps = currentReplayRace?.total_laps || replayLaps.size || 10;
@@ -185,6 +239,14 @@ function replayReset(): void {
 }
 
 // Event listener for race select
-document.getElementById('replay-race-select')?.addEventListener('change', selectReplayRace);
+document.getElementById('replay-race-select')?.addEventListener('change', () => { void selectReplayRace(); });
 
-loadReplayRaces();
+// Inline onclick attributes in replay.html call these module functions.
+Object.assign(window, {
+    replayNextLap,
+    replayPrevLap,
+    toggleReplayPlay,
+    replayReset,
+});
+
+void loadReplayRaces();

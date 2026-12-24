@@ -7,14 +7,30 @@ function escapeHtml(text: string | null | undefined): string {
     return div.innerHTML;
 }
 
-function showError(title: string, message: string): void {
+function showLoading(): void {
     const body = document.getElementById('verify-body');
     if (!body) return;
     body.innerHTML = `
-        <i class="fa-solid fa-triangle-exclamation fa-3x text-danger mb-3"></i>
+        <div class="spinner-border text-danger" role="status" aria-label="Loading"></div>
+        <p class="text-muted mt-3 mb-0">Checking your sign-in link...</p>
+    `;
+}
+
+function showError(title: string, message: string, retry = false): void {
+    const body = document.getElementById('verify-body');
+    if (!body) return;
+    body.innerHTML = `
+        <i class="fa-solid fa-triangle-exclamation fa-3x text-danger mb-3" aria-hidden="true"></i>
         <h5>${escapeHtml(title)}</h5>
         <p class="text-muted mb-0">${escapeHtml(message)}</p>
+        ${retry ? '<button type="button" class="btn btn-danger w-100 mt-3" id="verify-retry-btn">Try again</button>' : ''}
     `;
+    if (retry) {
+        document.getElementById('verify-retry-btn')?.addEventListener('click', () => {
+            showLoading();
+            void init();
+        }, { once: true });
+    }
 }
 
 async function init(): Promise<void> {
@@ -34,14 +50,14 @@ async function init(): Promise<void> {
         const data = await res.json();
         racerName = data.racer_name || '';
     } catch {
-        showError('Something went wrong', 'We could not check this link. Please try again.');
+        showError('Something went wrong', 'We could not check this link. Please check your connection and try again.', true);
         return;
     }
 
     const body = document.getElementById('verify-body');
     if (!body) return;
     body.innerHTML = `
-        <i class="fa-solid fa-circle-check fa-3x text-success mb-3"></i>
+        <i class="fa-solid fa-circle-check fa-3x text-success mb-3" aria-hidden="true"></i>
         <h5>Sign in as ${escapeHtml(racerName || 'your racer')}?</h5>
         <p class="text-muted">Confirm to link this Telegram chat and open your personal stats and upgrades.</p>
         <button id="confirm-btn" class="btn btn-danger w-100 mt-2">Confirm sign-in</button>
@@ -49,6 +65,7 @@ async function init(): Promise<void> {
 
     document.getElementById('confirm-btn')?.addEventListener('click', async () => {
         const btn = document.getElementById('confirm-btn') as HTMLButtonElement;
+        if (btn.disabled) return;
         btn.disabled = true;
         btn.textContent = 'Signing in...';
         try {
@@ -63,9 +80,9 @@ async function init(): Promise<void> {
             }
             window.location.href = '/me.html';
         } catch {
-            showError('Sign-in failed', 'We could not complete your sign-in. Please try again.');
+            showError('Sign-in failed', 'We could not complete your sign-in. Please check your connection and try again.', true);
         }
     });
 }
 
-init();
+void init();

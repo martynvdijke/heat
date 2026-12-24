@@ -24,8 +24,7 @@ class HeatApp extends ConsumerWidget {
 
   /// One messenger key for the whole app, so a push that arrives while the app
   /// is open can show a banner above whatever screen is visible.
-  static final GlobalKey<ScaffoldMessengerState> messengerKey =
-      GlobalKey<ScaffoldMessengerState>();
+  static final GlobalKey<ScaffoldMessengerState> messengerKey = appMessengerKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -40,7 +39,7 @@ class HeatApp extends ConsumerWidget {
             title: 'Heat',
             theme: AppTheme.dark,
             debugShowCheckedModeBanner: false,
-            scaffoldMessengerKey: messengerKey,
+            scaffoldMessengerKey: appMessengerKey,
             navigatorKey: appNavigatorKey,
             initialRoute: (hasBase && authed) ? '/home' : '/onboarding',
             routes: {
@@ -59,9 +58,10 @@ class HeatApp extends ConsumerWidget {
   }
 }
 
-/// Restores Firebase for a device that already had notifications on, and shows
-/// foreground messages as an in-app banner. It never blocks startup and never
-/// throws when the server has no push configuration.
+/// Restores Firebase for a device that already had notifications on, shows
+/// foreground messages as an in-app banner, and routes notification taps to
+/// the right screen. It never blocks startup and never throws when the server
+/// has no push configuration.
 class _PushBootstrap extends ConsumerStatefulWidget {
   const _PushBootstrap({required this.child});
 
@@ -73,6 +73,8 @@ class _PushBootstrap extends ConsumerStatefulWidget {
 
 class _PushBootstrapState extends ConsumerState<_PushBootstrap> {
   StreamSubscription<RemoteMessage>? _foreground;
+  StreamSubscription<RemoteMessage>? _opened;
+  String? _lastHandledId;
 
   @override
   void initState() {
@@ -81,13 +83,50 @@ class _PushBootstrapState extends ConsumerState<_PushBootstrap> {
     // Subscribed up front: the stream stays silent until Firebase starts, so a
     // login that happens later in the session is still displayed in-app.
     _foreground = service.foregroundMessages.listen(_showBanner);
+    _opened = service.openedMessages.listen(_handleOpened);
     unawaited(_restore(service));
   }
 
   Future<void> _restore(PushService service) async {
+    // prepare() only starts Firebase when notifications were already on, so
+    // this is safe before sign-in and lets a notification tap that launched
+    // the app route to its screen (or queue the route until sign-in).
+    await service.prepare();
+    final initial = await service.initialMessage();
+    if (initial != null) _handleOpened(initial);
+    // For a signed-in device, enable notifications once when the user has not
+    // made a choice yet; an explicit opt-out is respected without prompting.
     final store = ref.read(sessionStoreProvider);
-    if (!store.isRaceDirector && !store.isPlayer) return;
-    await service.ensureEnabled();
+    if (store.isRaceDirector || store.isPlayer) {
+      await service.ensureEnabled();
+    }
+  }
+
+  void _handleOpened(RemoteMessage message) {
+    final id = message.messageId;
+    if (id != null && id == _lastHandledId) return;
+    _lastHandledId = id;
+    pendingPushRoute = pushRouteForData(message.data);
+    _consumePendingRoute();
+  }
+
+  void _consumePendingRoute() {
+    final route = pendingPushRoute;
+    if (route == null) return;
+    final store = ref.read(sessionStoreProvider);
+    final ready = store.baseUrl != null &&
+        store.baseUrl!.isNotEmpty &&
+        (store.isRaceDirector || store.isPlayer);
+    if (!ready) return;
+    final nav = appNavigatorKey.currentState;
+    if (nav == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _consumePendingRoute();
+      });
+      return;
+    }
+    pendingPushRoute = null;
+    nav.pushNamed(route);
   }
 
   void _showBanner(RemoteMessage message) {
@@ -95,7 +134,7 @@ class _PushBootstrapState extends ConsumerState<_PushBootstrap> {
     final title = notification?.title ?? '';
     final body = notification?.body ?? '';
     if (title.isEmpty && body.isEmpty) return;
-    HeatApp.messengerKey.currentState?.showSnackBar(
+    appMessengerKey.currentState?.showSnackBar(
       SnackBar(
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -113,6 +152,7 @@ class _PushBootstrapState extends ConsumerState<_PushBootstrap> {
   @override
   void dispose() {
     _foreground?.cancel();
+    _opened?.cancel();
     super.dispose();
   }
 

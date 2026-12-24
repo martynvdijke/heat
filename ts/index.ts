@@ -261,7 +261,7 @@ async function showDriverStats(id: number): Promise<void> {
     document.getElementById('statsModalTitle')!.textContent = r.name || 'Unknown Driver';
     document.getElementById('statsModalBody')!.innerHTML = `
         <div class="text-center mb-4">
-            <img src="${r.profile_picture || '/static/images/helmet.svg'}" class="rounded-circle mb-3" width="100" height="100" onerror="this.src='/static/images/helmet.svg'">
+            <img src="${r.profile_picture || '/static/images/helmet.svg'}" class="rounded-circle mb-3" width="100" height="100" alt="${escapeHtml(r.name || 'Driver')}" onerror="this.src='/static/images/helmet.svg'">
             <h4 class="mb-1">${r.car_name || 'Unknown Car'}</h4>
             <span class="color-indicator" style="background:${normalizeHex(r.car_color)}"></span> ${escapeHtml(r.car_color)}
         </div>
@@ -295,7 +295,7 @@ async function loadQualificationGrid(): Promise<void> {
             <div class="col-md-${sorted.length <= 4 ? Math.floor(12/sorted.length) : 3}">
                 <div class="text-center p-3 border rounded ${i === 0 ? 'bg-warning bg-opacity-10 border-warning' : ''}">
                     <div class="mb-2"><span class="badge ${i === 0 ? 'bg-warning text-dark' : 'bg-secondary'} fs-6">P${i + 1}</span></div>
-                    <img src="${r.profile_picture}" class="rounded-circle mb-2" width="48" height="48" style="object-fit: cover" onerror="this.src='/static/images/helmet.svg'">
+                    <img src="${r.profile_picture}" class="rounded-circle mb-2" width="48" height="48" alt="${escapeHtml(r.name)}" style="object-fit: cover" onerror="this.src='/static/images/helmet.svg'">
                     <div class="fw-bold small">${r.name}</div>
                     <div class="small text-muted"><span class="color-indicator" style="background:${normalizeHex(r.car_color)}"></span>${r.car_name}</div>
                     ${i === 0 ? '<i class="fa-solid fa-crown text-warning"></i>' : ''}

@@ -43,33 +43,64 @@ function applyTVStandings(payload: any): void {
 }
 let tvCommentary: CommentaryTicker | null = null;
 let weatherEntries: WeatherEntry[] = [];
+let tvLiveStarted = false;
+let tvLoading = false;
 
-async function loadTVData(): Promise<void> {
-    const [racersRes, raceRes, quoteRes, weatherRes] = await Promise.all([
-        fetch('/api/racers'), fetch('/api/race-info'), fetch('/api/quote/random'), fetch('/api/weather?race_id=0')
-    ]);
-    tvRacers = await racersRes.json();
-    const race = await raceRes.json();
-
-    document.getElementById('tv-race-name')!.textContent = race.country || 'Race';
-    document.getElementById('tv-race-track')!.textContent = `${race.track || 'Track'} • ${race.laps || 0} Laps`;
-
-    const quote = await quoteRes.json();
-    const quoteEl = document.getElementById('tv-quote')!;
-    if (quote && quote.text) {
-        quoteEl.textContent = `"${quote.text}" — ${quote.author || 'Commentator'}`;
-    }
-
-    weatherEntries = await weatherRes.json();
-    renderWeather();
-
-    renderLeaderboard();
+function ensureTVLive(): void {
+    if (tvLiveStarted) return;
+    tvLiveStarted = true;
     connectTVWebSocket();
-
     const commentaryEl = document.getElementById('tv-commentary');
-    if (commentaryEl) {
+    if (commentaryEl && !tvCommentary) {
         tvCommentary = new CommentaryTicker(commentaryEl);
         tvCommentary.start();
+    }
+}
+
+function showTVLoadError(): void {
+    const board = document.getElementById('tv-leaderboard');
+    if (!board) return;
+    board.innerHTML = `<div class="text-center py-5">
+        <p class="opacity-75 mb-2">Could not load race data.</p>
+        <button type="button" class="btn btn-sm btn-outline-danger" id="tv-retry-btn">Retry</button>
+    </div>`;
+    document.getElementById('tv-retry-btn')?.addEventListener('click', () => {
+        void loadTVData();
+    }, { once: true });
+}
+
+async function loadTVData(): Promise<void> {
+    ensureTVLive();
+    if (tvLoading) return;
+    tvLoading = true;
+    try {
+        const [racersRes, raceRes, quoteRes, weatherRes] = await Promise.all([
+            fetch('/api/racers'), fetch('/api/race-info'), fetch('/api/quote/random'), fetch('/api/weather?race_id=0')
+        ]);
+        if (!racersRes.ok || !raceRes.ok) throw new Error('Failed to load TV data');
+        tvRacers = await racersRes.json();
+        const race = await raceRes.json();
+
+        document.getElementById('tv-race-name')!.textContent = race.country || 'Race';
+        document.getElementById('tv-race-track')!.textContent = `${race.track || 'Track'} • ${race.laps || 0} Laps`;
+
+        if (quoteRes.ok) {
+            const quote = await quoteRes.json();
+            const quoteEl = document.getElementById('tv-quote')!;
+            if (quote && quote.text) {
+                quoteEl.textContent = `"${quote.text}" — ${quote.author || 'Commentator'}`;
+            }
+        }
+
+        if (weatherRes.ok) {
+            weatherEntries = await weatherRes.json();
+        }
+        renderWeather();
+        renderLeaderboard();
+    } catch {
+        showTVLoadError();
+    } finally {
+        tvLoading = false;
     }
 }
 
@@ -110,12 +141,16 @@ function renderLeaderboard(): void {
         </div>`).join('');
     } else {
         const sorted = [...tvRacers].sort((a, b) => a.position - b.position);
-        board.innerHTML = sorted.map((r, i) => `<div class="tv-driver-row pos${Math.min(r.position, 3)}" style="animation-delay:${i * 0.05}s">
-            <div class="tv-position">${r.position}</div>
-            <span class="tv-car-color" style="background:${r.car_color}"></span>
-            <div class="tv-name">${r.name}</div>
-            <div class="tv-gap">${i === 0 ? 'LEAD' : ''}</div>
-        </div>`).join('');
+        if (!sorted.length) {
+            board.innerHTML = '<div class="text-center opacity-50 py-5">No drivers yet</div>';
+        } else {
+            board.innerHTML = sorted.map((r, i) => `<div class="tv-driver-row pos${Math.min(r.position, 3)}" style="animation-delay:${i * 0.05}s">
+                <div class="tv-position">${r.position}</div>
+                <span class="tv-car-color" style="background:${r.car_color}"></span>
+                <div class="tv-name">${r.name}</div>
+                <div class="tv-gap">${i === 0 ? 'LEAD' : ''}</div>
+            </div>`).join('');
+        }
     }
     document.getElementById('tv-lap')!.textContent = String(currentTVLap).padStart(2, '0');
 }
@@ -176,6 +211,7 @@ function tvPlaySound(sound: string): void {
 }
 
 function handleTVFlag(data: any): void {
+    if (!data) return;
     currentFlag = data.flag || 'green';
     const flagIcons: Record<string, string> = {
         green: '🏁', yellow: '💛', red: '🛑', chequered: '🏁',
@@ -220,10 +256,12 @@ function updateEvent(text: string): void {
 
 function tvToggleFullscreen(): void {
     if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen();
+        void document.documentElement.requestFullscreen();
     } else {
-        document.exitFullscreen();
+        void document.exitFullscreen();
     }
 }
 
-loadTVData();
+(window as any).tvToggleFullscreen = tvToggleFullscreen;
+
+void loadTVData();

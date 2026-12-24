@@ -5,6 +5,30 @@
 const PRECACHE_URLS = __PRECACHE_URLS__;
 const CACHE = "__CACHE_VERSION__";
 
+// Shown when a navigation request fails and the page was not cached yet.
+const OFFLINE_HTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HEAT — Offline</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #111; color: #f0f0f0; font-family: 'Montserrat', system-ui, sans-serif; padding: 24px; }
+  main { max-width: 420px; text-align: center; border: 3px solid #d40000; border-radius: 12px; padding: 32px 24px; background: #1a1a1a; }
+  h1 { font-family: 'Bebas Neue', Impact, sans-serif; letter-spacing: 2px; font-size: 2.2rem; margin: 0 0 12px; color: #d40000; }
+  p { line-height: 1.5; margin: 0 0 20px; }
+  a { display: inline-block; background: #d40000; color: #fff; text-decoration: none; font-weight: 700; padding: 10px 20px; border-radius: 6px; text-transform: uppercase; letter-spacing: 1px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>You are offline</h1>
+  <p>HEAT needs a connection to load live race data. Pages you have already visited stay available offline.</p>
+  <a href="">Try again</a>
+</main>
+</body>
+</html>`;
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE).then((cache) => cache.addAll(PRECACHE_URLS)).then(self.skipWaiting())
@@ -33,18 +57,30 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Everything else (page bundles, CSS, HTML, media): network-first so updates are
-  // never hidden by a stale cache. Static assets are cached on the fly for offline
-  // use; navigation and API requests fall back to cache only when offline.
+  // never hidden by a stale cache. Static assets and visited pages are cached on
+  // the fly for offline use; navigation and API requests fall back to cache only
+  // when offline, then to an inline offline notice.
   const isStatic = requestUrl.pathname.startsWith("/static/");
+  const isNavigate = event.request.mode === "navigate";
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        if (response.ok && isStatic) {
+        if (response.ok && (isStatic || isNavigate)) {
           const copy = response.clone();
           caches.open(CACHE).then((cache) => cache.put(event.request, copy)).catch(() => {});
         }
         return response;
       })
-      .catch(() => caches.match(event.request))
+      .catch(async () => {
+        const cached = await caches.match(event.request);
+        if (cached) return cached;
+        if (isNavigate) {
+          return new Response(OFFLINE_HTML, {
+            status: 503,
+            headers: { "Content-Type": "text/html; charset=utf-8" },
+          });
+        }
+        return new Response("", { status: 503, statusText: "Offline" });
+      })
   );
 });

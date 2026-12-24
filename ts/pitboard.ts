@@ -12,6 +12,33 @@ let pitWeather: WeatherEntry[] = [];
 let pitLap = 0;
 type Standing = { racer_id: number; name: string; car_color: string; position: number; lap: number; gap: string };
 let pitStandings: Standing[] = [];
+let pitLiveStarted = false;
+let pitLoading = false;
+
+function setPitConnectionStatus(text: string): void {
+    const el = document.getElementById('pit-connection-status');
+    if (el) el.textContent = text;
+}
+
+function showPitLoadError(): void {
+    const board = document.getElementById('pit-board');
+    if (!board) return;
+    board.innerHTML = `<div class="text-center py-5" style="grid-column:1/-1;">
+        <p class="opacity-75 mb-2">Could not load driver data.</p>
+        <button type="button" class="btn btn-sm btn-outline-danger" id="pit-retry-btn">Retry</button>
+    </div>`;
+    document.getElementById('pit-retry-btn')?.addEventListener('click', () => {
+        void loadPitBoard();
+    }, { once: true });
+}
+
+function ensurePitLive(): void {
+    if (pitLiveStarted) return;
+    pitLiveStarted = true;
+    connectPitWebSocket();
+    setInterval(() => { void refreshPitStatus(); }, 5000);
+}
+
 function formatElapsed(ms: number): string {
     const totalSec = Math.floor(ms / 1000);
     const h = Math.floor(totalSec / 3600);
@@ -54,19 +81,32 @@ function showPitRadio(message: string): void {
 }
 
 async function loadPitBoard(): Promise<void> {
-    const [racersRes, raceRes, weatherRes] = await Promise.all([
-        fetch('/api/racers'), fetch('/api/race-info'), fetch('/api/weather?race_id=0')
-    ]);
-    pitRacers = await racersRes.json();
-    const race = await raceRes.json();
-    document.getElementById('pit-race-name')!.textContent = `${race.country} - ${race.track}`;
-    renderPitBoard();
+    ensurePitLive();
+    if (pitLoading) return;
+    pitLoading = true;
+    const board = document.getElementById('pit-board');
+    if (board && !pitRacers.length && !pitStandings.length) {
+        board.innerHTML = '<div class="text-center py-5" style="grid-column:1/-1;">Loading driver data...</div>';
+    }
+    try {
+        const [racersRes, raceRes, weatherRes] = await Promise.all([
+            fetch('/api/racers'), fetch('/api/race-info'), fetch('/api/weather?race_id=0')
+        ]);
+        if (!racersRes.ok || !raceRes.ok) throw new Error('Failed to load pit board data');
+        pitRacers = await racersRes.json();
+        const race = await raceRes.json();
+        document.getElementById('pit-race-name')!.textContent = `${race.country || ''} - ${race.track || ''}`;
+        renderPitBoard();
 
-    pitWeather = await weatherRes.json();
-    renderPitWeather();
-
-    connectPitWebSocket();
-    setInterval(refreshPitStatus, 5000);
+        if (weatherRes.ok) {
+            pitWeather = await weatherRes.json();
+            renderPitWeather();
+        }
+    } catch {
+        showPitLoadError();
+    } finally {
+        pitLoading = false;
+    }
 }
 
 function renderPitWeather(): void {
@@ -118,6 +158,10 @@ function renderPitBoard(): void {
         return;
     }
     const sorted = [...pitRacers].sort((a, b) => a.position - b.position);
+    if (!sorted.length) {
+        board.innerHTML = '<div class="text-center opacity-50 py-5" style="grid-column:1/-1;">No drivers yet</div>';
+        return;
+    }
     board.innerHTML = sorted.map(r => {
         const heatDots = Array(3).fill(0).map(() => '<div class="pit-heat-dot"></div>').join('');
         return `<div class="pit-driver-card pos${Math.min(r.position, 3)}">
@@ -139,15 +183,23 @@ function renderPitBoard(): void {
 }
 
 async function refreshPitStatus(): Promise<void> {
-    const racesRes = await fetch('/api/racers');
-    pitRacers = await racesRes.json();
-    renderPitBoard();
+    try {
+        const racesRes = await fetch('/api/racers');
+        if (!racesRes.ok) throw new Error('Failed to refresh racers');
+        pitRacers = await racesRes.json();
+        renderPitBoard();
+    } catch {
+        if (!pitSocket) setPitConnectionStatus('Connection issue — retrying…');
+    }
 }
 
 function connectPitWebSocket(): void {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     pitSocket = connectWithRetry(`${protocol}//${window.location.host}/ws`, {
         topics: ['flags', 'racers', 'commentary', 'weather', 'race_state', 'standings', 'game_mechanics', 'sound', 'lap_replay'],
+        onStatusChange: (status) => {
+            setPitConnectionStatus(status === 'open' ? '' : 'Reconnecting…');
+        },
         onMessage: (msg) => {
             if (msg.type === 'racers') {
                 pitRacers = msg.payload;
@@ -185,10 +237,12 @@ function connectPitWebSocket(): void {
 
 function pitToggleFullscreen(): void {
     if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen();
+        void document.documentElement.requestFullscreen();
     } else {
-        document.exitFullscreen();
+        void document.exitFullscreen();
     }
 }
 
-loadPitBoard();
+(window as any).pitToggleFullscreen = pitToggleFullscreen;
+
+void loadPitBoard();

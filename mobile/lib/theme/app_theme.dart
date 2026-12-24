@@ -18,6 +18,16 @@ class AppTheme {
   static const accentDim = Color(0xFFCC9A00);
   static const accentMuted = Color(0x331A1F2E); // not used directly
   static const accent2 = Color(0xFFFF3B30); // racing red secondary
+  static const onAccent = Color(0xFF0B0B0B); // text/glyphs on amber surfaces
+  static const accentTeal = Color(0xFF2EC4B6);
+  static const accentPurple = Color(0xFF7C5CFF);
+  static const accentBlue = Color(0xFF4EA8FF);
+
+  // ── Podium ──
+  static const podiumGold = Color(0xFFFFD60A);
+  static const podiumSilver = Color(0xFFB0BEC5);
+  static const podiumBronze = Color(0xFFFF8A3D);
+  static const podiumBronzeFg = Color(0xFFFFAB73);
 
   static const textPrimary = Color(0xFFF1F2F6);
   static const textSecondary = Color(0xFF9AA3B8);
@@ -101,8 +111,8 @@ class AppTheme {
         surface: surface,
         surfaceContainerHighest: surface2,
         primary: accent,
-        onPrimary: const Color(0xFF0B0B0B),
-        secondary: const Color(0xFF2EC4B6),
+        onPrimary: onAccent,
+        secondary: accentTeal,
         error: stateDnf,
       ),
       appBarTheme: const AppBarTheme(
@@ -157,8 +167,8 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: accent,
-          foregroundColor: const Color(0xFF0B0B0B),
-          minimumSize: const Size(120, 44),
+          foregroundColor: onAccent,
+          minimumSize: const Size(120, 48),
           elevation: 0,
           textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 0.6),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusSm)),
@@ -170,13 +180,24 @@ class AppTheme {
           side: const BorderSide(color: borderStrong),
           textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 0.5),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusSm)),
-          minimumSize: const Size(120, 44),
+          minimumSize: const Size(120, 48),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? onAccent : textDim,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? accent : surface3,
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
           backgroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? accent : surface2),
-          foregroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? const Color(0xFF0B0B0B) : textSecondary),
+          foregroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? onAccent : textSecondary),
           side: const WidgetStatePropertyAll(BorderSide(color: borderCol)),
           textStyle: const WidgetStatePropertyAll(TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
           shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusSm))),

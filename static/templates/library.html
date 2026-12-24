@@ -2,31 +2,31 @@
 
 {{define "content"}}
 <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-    <h1 class="mb-0"><i class="fa-solid fa-folder-open me-2"></i>Map &amp; Extension Library</h1>
+    <h1 class="mb-0"><i class="fa-solid fa-folder-open me-2" aria-hidden="true"></i><span data-i18n="library.heading">Map &amp; Extension Library</span></h1>
 </div>
-<p class="text-muted mb-4">Unofficial maps, rule sheets, and expansion files shared by the community. Open a file to preview it or download a copy.</p>
+<p class="text-muted mb-4" data-i18n="library.intro">Unofficial maps, rule sheets, and expansion files shared by the community. Open a file to preview it or download a copy.</p>
 
 <div class="card mb-4">
     <div class="card-body">
         <div class="row g-2 align-items-end">
             <div class="col-12 col-md-3">
-                <label class="form-label small fw-bold" for="library-kind">Kind</label>
+                <label class="form-label small fw-bold" for="library-kind" data-i18n="library.kind">Kind</label>
                 <select class="form-select" id="library-kind">
-                    <option value="">All kinds</option>
-                    <option value="map">Maps</option>
-                    <option value="extension">Extension files</option>
-                    <option value="other">Other</option>
+                    <option value="" data-i18n="library.all_kinds">All kinds</option>
+                    <option value="map" data-i18n="library.kind_map">Maps</option>
+                    <option value="extension" data-i18n="library.kind_extension">Extension files</option>
+                    <option value="other" data-i18n="library.kind_other">Other</option>
                 </select>
             </div>
             <div class="col-12 col-md-3">
-                <label class="form-label small fw-bold" for="library-extension">Extension</label>
+                <label class="form-label small fw-bold" for="library-extension" data-i18n="library.extension_label">Extension</label>
                 <select class="form-select" id="library-extension">
-                    <option value="">All extensions</option>
+                    <option value="" data-i18n="library.all_extensions">All extensions</option>
                 </select>
             </div>
             <div class="col-12 col-md-6">
-                <label class="form-label small fw-bold" for="library-search">Search</label>
-                <input type="search" class="form-control" id="library-search" placeholder="Search by title or filename">
+                <label class="form-label small fw-bold" for="library-search" data-i18n="common.search">Search</label>
+                <input type="search" class="form-control" id="library-search" placeholder="Search by title or filename" data-i18n-placeholder="library.search_placeholder">
             </div>
         </div>
     </div>
@@ -34,8 +34,8 @@
 
 <div class="row g-4" id="library-grid">
     <div class="col-12 text-center text-muted py-5">
-        <i class="fa-solid fa-folder-open fa-3x mb-3 opacity-50"></i>
-        <p>Loading library...</p>
+        <i class="fa-solid fa-folder-open fa-3x mb-3 opacity-50" aria-hidden="true"></i>
+        <p data-i18n="library.loading">Loading library...</p>
     </div>
 </div>
 {{end}}

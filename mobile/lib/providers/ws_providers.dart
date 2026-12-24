@@ -1,9 +1,12 @@
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/race_state.dart';
 import '../models/racer.dart';
 import '../models/standing.dart';
 import '../models/ws_envelope.dart';
+import '../services/ws_client.dart';
+import 'session_providers.dart';
 
 class LiveState {
   final List<Racer> racers;
@@ -11,12 +14,14 @@ class LiveState {
   final RaceState? raceState;
   final String? flag;
   final int lastSeq;
+  final WsStatus connection;
   const LiveState({
     this.racers = const [],
     this.standings = const [],
     this.raceState,
     this.flag,
     this.lastSeq = 0,
+    this.connection = WsStatus.offline,
   });
 
   LiveState copyWith({
@@ -25,17 +30,30 @@ class LiveState {
     RaceState? raceState,
     String? flag,
     int? lastSeq,
+    WsStatus? connection,
   }) => LiveState(
     racers: racers ?? this.racers,
     standings: standings ?? this.standings,
     raceState: raceState ?? this.raceState,
     flag: flag ?? this.flag,
     lastSeq: lastSeq ?? this.lastSeq,
+    connection: connection ?? this.connection,
   );
 }
 
 class LiveNotifier extends StateNotifier<LiveState> {
   LiveNotifier() : super(const LiveState());
+
+  void setConnection(WsStatus status) {
+    if (state.connection == status) return;
+    state = state.copyWith(connection: status);
+  }
+
+  /// Clears all race data and drops the connection indicator, so state from a
+  /// previous session never leaks into the next one.
+  void reset() {
+    state = const LiveState();
+  }
 
   void apply(WsEnvelope env) {
     if (WsEnvelope.hasGap(state.lastSeq, env.seq) && env.seq != 0) {
@@ -130,3 +148,49 @@ class LiveNotifier extends StateNotifier<LiveState> {
 final liveProvider = StateNotifierProvider<LiveNotifier, LiveState>(
   (ref) => LiveNotifier(),
 );
+
+/// Owns the single WebSocket connection for the signed-in session. It lives
+/// in a provider so navigating away from the HUD keeps live data flowing and
+/// returning to the HUD does not reconnect cold.
+class WsConnection {
+  WsConnection(this._ref);
+
+  final Ref _ref;
+  WsClient? _client;
+  bool _started = false;
+
+  void ensureStarted() {
+    if (_started) return;
+    final store = _ref.read(sessionStoreProvider);
+    final hasBase = store.baseUrl != null && store.baseUrl!.isNotEmpty;
+    final authed = store.isRaceDirector || store.isPlayer;
+    if (!hasBase || !authed) {
+      _ref.read(liveProvider.notifier).setConnection(WsStatus.offline);
+      return;
+    }
+    _started = true;
+    final notifier = _ref.read(liveProvider.notifier);
+    final client = WsClient(
+      store: store,
+      topics: const ['racers', 'standings', 'race_state', 'flags'],
+      onMessage: notifier.apply,
+      onStatus: notifier.setConnection,
+    );
+    _client = client;
+    client.connect();
+  }
+
+  /// Closes the socket. Callers that end a session also reset [liveProvider]
+  /// so stale race data and the connection indicator are cleared together.
+  void disconnect() {
+    _client?.dispose();
+    _client = null;
+    _started = false;
+  }
+}
+
+final wsConnectionProvider = Provider<WsConnection>((ref) {
+  final connection = WsConnection(ref);
+  ref.onDispose(connection.disconnect);
+  return connection;
+});

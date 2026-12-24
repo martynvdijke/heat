@@ -50,7 +50,32 @@ class _UpgradesScreenState extends ConsumerState<UpgradesScreen> {
     }
   }
 
-  Future<void> _buy(UpgradeCard card, int seasonId) async {
+  Future<void> _buy(UpgradeCard card, int seasonId, int points) async {
+    if (points < card.cost) {
+      _snack('Not enough points — you have $points, need ${card.cost}.');
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const Key('buyConfirmDialog'),
+        backgroundColor: AppTheme.surface2,
+        title: Text('Buy ${card.name}?'),
+        content: Text(
+          'Spend ${card.cost} points on ${card.name}. You have $points points.',
+          style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          ElevatedButton(
+            key: const Key('confirmBuyButton'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Buy'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() => _busyBuys.add(card.id));
     try {
       await ref.read(apiClientProvider).buyUpgrade(upgradeId: card.id, seasonId: seasonId);
@@ -103,6 +128,7 @@ class _UpgradesScreenState extends ConsumerState<UpgradesScreen> {
             ownedCount: owned.length,
             equippedCount: equipped,
             seasonId: snapshot.seasonId,
+            points: snapshot.points,
           ),
           if (snapshot.seasonId == 0) ...[
             const SizedBox(height: 10),
@@ -135,7 +161,7 @@ class _UpgradesScreenState extends ConsumerState<UpgradesScreen> {
             ...available.map(
               (card) => Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: _availableCard(card, snapshot.seasonId),
+                child: _availableCard(card, snapshot.seasonId, snapshot.points),
               ),
             ),
         ],
@@ -225,9 +251,10 @@ class _UpgradesScreenState extends ConsumerState<UpgradesScreen> {
     );
   }
 
-  Widget _availableCard(UpgradeCard card, int seasonId) {
+  Widget _availableCard(UpgradeCard card, int seasonId, int points) {
     final busy = _busyBuys.contains(card.id);
     final buyingDisabled = seasonId == 0 || busy;
+    final insufficient = points < card.cost;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -283,15 +310,39 @@ class _UpgradesScreenState extends ConsumerState<UpgradesScreen> {
               const Spacer(),
               ElevatedButton(
                 key: Key('buyUpgrade_${card.id}'),
-                onPressed: buyingDisabled ? null : () => _buy(card, seasonId),
+                onPressed: buyingDisabled ? null : () => _buy(card, seasonId, points),
                 style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(88, 36),
+                  minimumSize: const Size(88, 48),
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                 ),
                 child: busy ? const _ButtonSpinner() : const Text('Buy'),
               ),
             ],
           ),
+          if (insufficient && seasonId > 0) ...[
+            const SizedBox(height: 8),
+            Container(
+              key: Key('insufficientPoints_${card.id}'),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppTheme.statePausedBg,
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                border: Border.all(color: AppTheme.statePaused.withValues(alpha: 0.28)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.toll, size: 13, color: AppTheme.statePaused),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Need ${card.cost - points} more points for this card.',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.statePaused),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -303,7 +354,7 @@ class _UpgradesScreenState extends ConsumerState<UpgradesScreen> {
         key: Key('toggleUpgrade_${pu.id}'),
         onPressed: busy ? null : () => _toggle(pu),
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(96, 36),
+          minimumSize: const Size(96, 48),
           padding: const EdgeInsets.symmetric(horizontal: 14),
         ),
         child: busy ? const _ButtonSpinner() : const Text('Unequip'),
@@ -313,7 +364,7 @@ class _UpgradesScreenState extends ConsumerState<UpgradesScreen> {
       key: Key('toggleUpgrade_${pu.id}'),
       onPressed: busy ? null : () => _toggle(pu),
       style: ElevatedButton.styleFrom(
-        minimumSize: const Size(96, 36),
+        minimumSize: const Size(96, 48),
         padding: const EdgeInsets.symmetric(horizontal: 16),
       ),
       child: busy ? const _ButtonSpinner() : const Text('Equip'),
@@ -325,11 +376,13 @@ class _SummaryPanel extends StatelessWidget {
   final int ownedCount;
   final int equippedCount;
   final int seasonId;
+  final int points;
 
   const _SummaryPanel({
     required this.ownedCount,
     required this.equippedCount,
     required this.seasonId,
+    required this.points,
   });
 
   @override
@@ -378,7 +431,21 @@ class _SummaryPanel extends StatelessWidget {
           const SizedBox(height: 14),
           Row(
             children: [
-              Expanded(child: _Stat(value: '$ownedCount', label: 'OWNED')),
+              Expanded(
+                child: _Stat(
+                  key: const Key('pointsBalance'),
+                  value: '$points',
+                  label: 'POINTS',
+                  color: AppTheme.accent,
+                ),
+              ),
+              Container(width: 1, height: 30, color: AppTheme.borderCol),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 14),
+                  child: _Stat(value: '$ownedCount', label: 'OWNED'),
+                ),
+              ),
               Container(width: 1, height: 30, color: AppTheme.borderCol),
               Expanded(
                 child: Padding(
@@ -390,15 +457,6 @@ class _SummaryPanel extends StatelessWidget {
                   ),
                 ),
               ),
-              if (seasonId > 0) ...[
-                Container(width: 1, height: 30, color: AppTheme.borderCol),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 14),
-                    child: _Stat(value: '#$seasonId', label: 'SEASON'),
-                  ),
-                ),
-              ],
             ],
           ),
         ],
@@ -413,6 +471,7 @@ class _Stat extends StatelessWidget {
   final Color color;
 
   const _Stat({
+    super.key,
     required this.value,
     required this.label,
     this.color = AppTheme.textPrimary,

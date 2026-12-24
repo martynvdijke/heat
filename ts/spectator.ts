@@ -40,45 +40,76 @@ function applySpecStandings(payload: any): void {
     renderSpecGrid();
 }
 
-async function loadSpecState(): Promise<void> {
-    const [stateRes, eventsRes] = await Promise.all([
-        fetch('/api/spectator/state'), fetch('/api/race-events?race_id=0')
-    ]);
-    const state = await stateRes.json();
-    specRacers = state.racers || [];
-    const race = state.race || {};
+let specLiveStarted = false;
+let specLoading = false;
 
-    document.getElementById('spec-race-name')!.textContent = race.country || 'Race';
-    document.getElementById('spec-race-track')!.textContent = `${race.track || 'Track'} (${race.laps || '?'} laps)`;
-
-    renderSpecGrid();
-
-    const events = await eventsRes.json();
-    renderSpecEvents(events);
-
-    // Load full weather history for active/forecast logic
-    try {
-        const wRes = await fetch('/api/weather?race_id=0');
-        specWeather = await wRes.json();
-    } catch { /* ignore */ }
-    if (specWeather.length === 0 && state.weather) specWeather = [state.weather as WeatherEntry];
-    renderSpecWeather();
-
-    // Also poll weather periodically via existing refresh
-    setInterval(async () => {
-        try {
-            const r = await fetch('/api/weather?race_id=0');
-            specWeather = await r.json();
-            renderSpecWeather();
-        } catch { /* ignore */ }
-    }, 5000);
-
+function ensureSpecLive(): void {
+    if (specLiveStarted) return;
+    specLiveStarted = true;
     connectSpecWebSocket();
 
     const commentaryEl = document.getElementById('spec-commentary');
-    if (commentaryEl) {
+    if (commentaryEl && !specCommentary) {
         specCommentary = new CommentaryTicker(commentaryEl);
         specCommentary.start();
+    }
+
+    // Poll weather updates periodically
+    setInterval(async () => {
+        try {
+            const r = await fetch('/api/weather?race_id=0');
+            if (!r.ok) throw new Error('Failed to load weather');
+            specWeather = await r.json();
+            renderSpecWeather();
+        } catch { /* ignore transient errors; next poll retries */ }
+    }, 5000);
+}
+
+function renderSpecLoadError(): void {
+    const grid = document.getElementById('spec-grid');
+    if (!grid) return;
+    grid.innerHTML = `<p class="text-center py-4 mb-0" style="grid-column:1/-1;">Could not load race data. <button type="button" class="btn btn-sm btn-outline-danger" id="spec-retry-btn">Retry</button></p>`;
+    document.getElementById('spec-retry-btn')?.addEventListener('click', () => {
+        void loadSpecState();
+    }, { once: true });
+}
+
+async function loadSpecState(): Promise<void> {
+    if (specLoading) return;
+    specLoading = true;
+    const gridEl = document.getElementById('spec-grid');
+    if (gridEl && !specRacers.length && !specStandings.length) {
+        gridEl.innerHTML = '<p class="text-center opacity-50" style="grid-column:1/-1;">Loading race data...</p>';
+    }
+    try {
+        const [stateRes, eventsRes] = await Promise.all([
+            fetch('/api/spectator/state'), fetch('/api/race-events?race_id=0')
+        ]);
+        if (!stateRes.ok || !eventsRes.ok) throw new Error('Failed to load spectator state');
+        const state = await stateRes.json();
+        specRacers = state.racers || [];
+        const race = state.race || {};
+
+        document.getElementById('spec-race-name')!.textContent = race.country || 'Race';
+        document.getElementById('spec-race-track')!.textContent = `${race.track || 'Track'} (${race.laps || '?'} laps)`;
+
+        renderSpecGrid();
+
+        const events = await eventsRes.json();
+        renderSpecEvents(events);
+
+        // Load full weather history for active/forecast logic
+        try {
+            const wRes = await fetch('/api/weather?race_id=0');
+            if (wRes.ok) specWeather = await wRes.json();
+        } catch { /* ignore weather fetch errors */ }
+        if (specWeather.length === 0 && state.weather) specWeather = [state.weather as WeatherEntry];
+        renderSpecWeather();
+    } catch {
+        renderSpecLoadError();
+    } finally {
+        specLoading = false;
+        ensureSpecLive();
     }
 }
 
@@ -94,9 +125,8 @@ function renderSpecGrid(): void {
             <div class="name" style="color:${r.car_color}">${r.name}</div>
             <div class="meta">${r.name}</div>
         </div>`).join('');
-    } else {
+    } else if (specRacers.length) {
         const sorted = [...specRacers].sort((a, b) => a.position - b.position);
-        const maxPos = Math.max(...sorted.map(r => r.position), 1);
         grid.innerHTML = sorted.map(r => {
             return `<div class="spec-card" style="border-left-color:${r.car_color}">
             <div class="d-flex justify-content-between">
@@ -107,6 +137,8 @@ function renderSpecGrid(): void {
             <div class="meta">${r.car_name} · ${r.points} pts</div>
         </div>`;
         }).join('');
+    } else {
+        grid.innerHTML = '<p class="text-center opacity-50 py-4" style="grid-column:1/-1;">No drivers yet</p>';
     }
     document.getElementById('spec-lap')!.textContent = `Lap ${specLap || 0}`;
 }
@@ -195,4 +227,4 @@ function connectSpecWebSocket(): void {
     });
 }
 
-loadSpecState();
+void loadSpecState();

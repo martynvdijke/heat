@@ -1,12 +1,6 @@
 {{define "title"}}Terms of use - HEAT{{end}}
 
-{{define "nav"}}
-<ul class="mb-0 d-flex flex-wrap gap-3 list-unstyled justify-content-center">
-    <li><a href="/" class="text-uppercase"><i class="fa-solid fa-house me-2"></i>Home</a></li>
-    <li><a href="/privacy" class="text-uppercase"><i class="fa-solid fa-shield-halved me-2"></i>Privacy</a></li>
-    <li><a href="/account/delete" class="text-uppercase"><i class="fa-solid fa-user-slash me-2"></i>Delete account</a></li>
-</ul>
-{{end}}
+{{define "sharedNav"}}{{template "sharedNavStatic" .}}{{end}}
 
 {{define "content"}}
 <section class="mb-4">

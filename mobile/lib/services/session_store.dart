@@ -155,15 +155,16 @@ class SessionStore {
     _playerToken = null;
     _playerRacerId = null;
     _playerRacerName = null;
+    // Clear legacy fallbacks first so reads report signed out immediately.
+    await _removeLegacy();
     try {
       await _secure.delete(key: _kSessionCookie);
       await _secure.delete(key: _kPlayerToken);
       await _secure.delete(key: _kPlayerRacerId);
       await _secure.delete(key: _kPlayerRacerName);
     } catch (_) {
-      // Ignore: the legacy keys are removed below either way.
+      // Ignore: the local and legacy credentials are already gone.
     }
-    await _removeLegacy();
   }
 
   String? originForCsrf() {

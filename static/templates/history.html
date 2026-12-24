@@ -1,0 +1,117 @@
+{{define "title"}}HEAT: Race History{{end}}
+
+{{define "content"}}
+<div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+    <div>
+        <h1 class="mb-1"><i class="fa-solid fa-clock-rotate-left me-2" aria-hidden="true"></i>Race History</h1>
+        <p class="text-muted mb-0">Browse completed races, review winners, and jump into a replay.</p>
+    </div>
+    <a href="/api/races/export.ics" download class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-calendar-plus me-1" aria-hidden="true"></i>Export calendar (.ics)
+    </a>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="stat-card">
+            <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i>
+            <span class="stat-value" id="history-count">0</span>
+            <span class="stat-label">Races shown</span>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <i class="fa-solid fa-road" aria-hidden="true"></i>
+            <span class="stat-value" id="history-tracks-count">0</span>
+            <span class="stat-label">Tracks shown</span>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <i class="fa-solid fa-globe" aria-hidden="true"></i>
+            <span class="stat-value" id="history-countries-count">0</span>
+            <span class="stat-label">Countries shown</span>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form id="history-filters" class="row g-3 align-items-end" role="search" aria-label="Filter race history">
+            <div class="col-md-3">
+                <label for="filter-season" class="form-label">Season</label>
+                <select id="filter-season" class="form-select" aria-label="Filter by season">
+                    <option value="">All seasons</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="filter-track" class="form-label">Track</label>
+                <select id="filter-track" class="form-select" aria-label="Filter by track">
+                    <option value="">All tracks</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label for="filter-search" class="form-label">Search</label>
+                <input type="search" id="filter-search" class="form-control" placeholder="Race, track, country, winner…" autocomplete="off">
+            </div>
+            <div class="col-md-2 d-grid">
+                <button type="button" id="filter-reset" class="btn btn-outline-secondary">Clear filters</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<p id="history-status" class="visually-hidden" role="status" aria-live="polite"></p>
+
+<div id="history-loading" class="text-center py-5">
+    <div class="spinner-border" role="status" aria-hidden="true"></div>
+    <p class="text-muted mt-3 mb-0">Loading race history…</p>
+</div>
+
+<div id="history-error" class="alert alert-danger d-none" role="alert">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span id="history-error-message">Could not load race history.</span>
+        <button type="button" id="history-retry" class="btn btn-sm btn-outline-danger">
+            <i class="fa-solid fa-rotate-right me-1" aria-hidden="true"></i>Retry
+        </button>
+    </div>
+</div>
+
+<div id="history-empty" class="text-center text-muted py-5 d-none">
+    <i class="fa-solid fa-inbox fa-3x mb-3" aria-hidden="true"></i>
+    <p class="mb-1">No races match your filters.</p>
+    <p class="small mb-0">Try clearing the search or selecting another season or track.</p>
+</div>
+
+<div id="history-results" class="card border-0 shadow-sm d-none">
+    <div class="card-header bg-transparent border-0">
+        <h2 class="h5 mb-0"><i class="fa-solid fa-list-ul me-2" aria-hidden="true"></i>Past Races</h2>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="history-table">
+                <caption class="visually-hidden">Completed races with date, track, laps, winner, and replay link</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Race</th>
+                        <th scope="col">Track</th>
+                        <th scope="col" class="text-end">Laps</th>
+                        <th scope="col">Winner</th>
+                        <th scope="col">Type</th>
+                        <th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody id="history-body"></tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card-footer bg-transparent border-0 small text-muted">
+        Showing the most recent races returned by the server.
+    </div>
+</div>
+{{end}}
+
+{{define "scripts"}}
+<script src="/static/js/history.js"></script>
+{{end}}

@@ -3,11 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heat/models/upgrade.dart';
 import 'package:heat/providers/app_providers.dart';
+import 'package:heat/providers/session_providers.dart';
 import 'package:heat/screens/upgrades_screen.dart';
+import 'package:heat/services/session_store.dart';
 import 'package:heat/theme/app_theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'test_fakes.dart';
 
-UpgradesSnapshot _snapshot({int seasonId = 3}) => UpgradesSnapshot(
+UpgradesSnapshot _snapshot({int seasonId = 3, int points = 20}) => UpgradesSnapshot(
   seasonId: seasonId,
+  points: points,
   upgrades: MyUpgrades(
     owned: [
       PlayerUpgrade(
@@ -42,14 +47,23 @@ UpgradesSnapshot _snapshot({int seasonId = 3}) => UpgradesSnapshot(
   ),
 );
 
-Future<void> _pump(WidgetTester tester, UpgradesSnapshot snapshot) async {
+Future<FakeApiClient> _pump(WidgetTester tester, UpgradesSnapshot snapshot) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
+  final store = SessionStore(prefs);
+  final api = FakeApiClient(store: store);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [myUpgradesProvider.overrideWith((ref) async => snapshot)],
+      overrides: [
+        sessionStoreProvider.overrideWithValue(store),
+        apiClientProvider.overrideWithValue(api),
+        myUpgradesProvider.overrideWith((ref) async => snapshot),
+      ],
       child: MaterialApp(theme: AppTheme.dark, home: const UpgradesScreen()),
     ),
   );
   await tester.pumpAndSettle();
+  return api;
 }
 
 void main() {
@@ -85,5 +99,41 @@ void main() {
 
     expect(find.text('No upgrades owned yet.'), findsOneWidget);
     expect(find.text('No upgrades available to buy.'), findsOneWidget);
+  });
+
+  testWidgets('shows points balance and confirms before buying', (tester) async {
+    final api = await _pump(tester, _snapshot(points: 20));
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('pointsBalance')),
+        matching: find.text('20'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('buyUpgrade_5')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('buyConfirmDialog')), findsOneWidget);
+    expect(find.textContaining('Spend 8 points'), findsOneWidget);
+    expect(api.boughtUpgrades, isEmpty);
+
+    await tester.tap(find.byKey(const Key('confirmBuyButton')));
+    await tester.pumpAndSettle();
+    expect(api.boughtUpgrades.length, 1);
+    expect(api.boughtUpgrades.single.upgradeId, 5);
+    expect(api.boughtUpgrades.single.seasonId, 3);
+  });
+
+  testWidgets('explains insufficient points without buying', (tester) async {
+    final api = await _pump(tester, _snapshot(points: 3));
+    expect(find.byKey(const Key('insufficientPoints_5')), findsOneWidget);
+    expect(find.textContaining('Need 5 more points'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('buyUpgrade_5')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('Not enough points'), findsOneWidget);
+    expect(find.byKey(const Key('buyConfirmDialog')), findsNothing);
+    expect(api.boughtUpgrades, isEmpty);
   });
 }

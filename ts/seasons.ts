@@ -1,5 +1,5 @@
 import './theme';
-import './i18n';
+import i18n from './i18n';
 interface Season {
     id: number;
     name: string;
@@ -30,17 +30,50 @@ interface RoundScore {
     overheated?: number;
 }
 
+function escapeHtml(value: unknown): string {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+    }[m] as string));
+}
+
+function interpolate(text: string, params?: Record<string, string | number>): string {
+    if (!params) return text;
+    return text.replace(/\{(\w+)\}/g, (match, name: string) => (
+        Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match
+    ));
+}
+
+function tr(key: string, fallback: string, params?: Record<string, string | number>): string {
+    const value = i18n.t(key, params);
+    return value === key ? interpolate(fallback, params) : value;
+}
+
+function renderLoading(): void {
+    const container = document.getElementById('seasons-container');
+    if (!container) return;
+    container.innerHTML = `
+        <div class="col-12 text-center text-muted py-5">
+            <i class="fa-solid fa-calendar-days fa-3x mb-3" aria-hidden="true"></i>
+            <p>${escapeHtml(tr('seasons.loading', 'Loading seasons...'))}</p>
+        </div>`;
+}
+
 async function loadSeasonsPage(): Promise<void> {
     try {
         const seasonsRes = await fetch('/api/seasons');
+        if (!seasonsRes.ok) throw new Error(`seasons failed: ${seasonsRes.status}`);
         const seasons: Season[] = await seasonsRes.json();
         const container = document.getElementById('seasons-container')!;
 
         if (!Array.isArray(seasons) || seasons.length === 0) {
             container.innerHTML = `
                 <div class="col-12 text-center text-muted py-5">
-                    <i class="fa-solid fa-calendar-xmark fa-3x mb-3"></i>
-                    <p>No seasons configured yet.</p>
+                    <i class="fa-solid fa-calendar-xmark fa-3x mb-3" aria-hidden="true"></i>
+                    <p>${escapeHtml(tr('seasons.empty', 'No seasons configured yet.'))}</p>
                 </div>`;
             return;
         }
@@ -58,36 +91,55 @@ async function loadSeasonsPage(): Promise<void> {
         container.innerHTML = html;
     } catch (err) {
         console.error('Failed to load seasons:', err);
-        document.getElementById('seasons-container')!.innerHTML = `
+        const container = document.getElementById('seasons-container');
+        if (!container) return;
+        container.innerHTML = `
             <div class="col-12 text-center text-muted py-5">
-                <i class="fa-solid fa-triangle-exclamation fa-3x mb-3"></i>
-                <p>Failed to load seasons.</p>
+                <i class="fa-solid fa-triangle-exclamation fa-3x mb-3" aria-hidden="true"></i>
+                <p>${escapeHtml(tr('seasons.load_error', 'Failed to load seasons.'))}</p>
+                <button type="button" class="btn btn-sm btn-outline-danger" id="seasons-retry-btn">${escapeHtml(tr('common.retry', 'Retry'))}</button>
             </div>`;
+        document.getElementById('seasons-retry-btn')?.addEventListener('click', () => {
+            renderLoading();
+            void loadSeasonsPage();
+        });
     }
 }
 
 async function renderSeasonCard(season: Season): Promise<string> {
     const isActive = season.status === 'active';
     const statusBadge = isActive
-        ? '<span class="badge bg-success ms-2">Active</span>'
-        : '<span class="badge bg-secondary ms-2">Archived</span>';
+        ? `<span class="badge bg-success ms-2">${escapeHtml(tr('season.active', 'Active'))}</span>`
+        : `<span class="badge bg-secondary ms-2">${escapeHtml(tr('season.archived', 'Archived'))}</span>`;
     const dateRange = season.end_date
-        ? `${season.start_date} — ${season.end_date}`
-        : `${season.start_date} — Present`;
+        ? `${escapeHtml(season.start_date)} — ${escapeHtml(season.end_date)}`
+        : `${escapeHtml(season.start_date)} — ${escapeHtml(tr('seasons.present', 'Present'))}`;
     const collapseId = `season-${season.id}`;
     const expandedClass = isActive ? 'show' : '';
 
     let rounds: RoundSnapshot[] = [];
+    let roundsError = false;
     try {
         const roundsRes = await fetch(`/api/rounds?season_id=${season.id}`);
-        rounds = await roundsRes.json();
+        if (!roundsRes.ok) throw new Error(`rounds failed: ${roundsRes.status}`);
+        const data = await roundsRes.json();
+        rounds = Array.isArray(data) ? data : [];
     } catch {
         rounds = [];
+        roundsError = true;
     }
 
-    const roundsHtml = Array.isArray(rounds) && rounds.length > 0
-        ? await renderRounds(rounds)
-        : `<p class="text-muted mb-0">No rounds recorded for this season.</p>`;
+    const roundsCount = Array.isArray(rounds) ? rounds.length : 0;
+    let roundsHtml: string;
+    if (roundsError) {
+        roundsHtml = `<div class="d-flex flex-wrap align-items-center gap-2 text-muted"><span>${escapeHtml(tr('seasons.rounds_error', 'Could not load rounds for this season.'))}</span><button type="button" class="btn btn-sm btn-outline-secondary retry-rounds-btn" data-season-id="${season.id}">${escapeHtml(tr('common.retry', 'Retry'))}</button></div>`;
+    } else if (roundsCount > 0) {
+        roundsHtml = await renderRounds(rounds);
+    } else {
+        roundsHtml = `<p class="text-muted mb-0">${escapeHtml(tr('seasons.no_rounds', 'No rounds recorded for this season.'))}</p>`;
+    }
+
+    const roundsLabel = escapeHtml(tr('seasons.rounds_count', '{n} rounds', { n: roundsCount }));
 
     return `
         <div class="col-12">
@@ -97,13 +149,13 @@ async function renderSeasonCard(season: Season): Promise<string> {
                             type="button" data-bs-toggle="collapse" data-bs-target="#${collapseId}">
                         <div>
                             <h5 class="mb-0">
-                                <i class="fa-solid ${isActive ? 'fa-fire text-danger' : 'fa-archive'} me-2"></i>
-                                ${season.name}
+                                <i class="fa-solid ${isActive ? 'fa-fire text-danger' : 'fa-archive'} me-2" aria-hidden="true"></i>
+                                ${escapeHtml(season.name)}
                                 ${statusBadge}
                             </h5>
-                            <small class="text-muted">${dateRange} &middot; ${Array.isArray(rounds) ? rounds.length : 0} rounds</small>
+                            <small class="text-muted">${dateRange} &middot; ${roundsLabel}</small>
                         </div>
-                        <i class="fa-solid fa-chevron-down collapse-icon"></i>
+                        <i class="fa-solid fa-chevron-down collapse-icon" aria-hidden="true"></i>
                     </button>
                 </div>
                 <div class="collapse ${expandedClass}" id="${collapseId}">
@@ -120,6 +172,7 @@ async function renderRounds(rounds: RoundSnapshot[]): Promise<string> {
         rounds.map(async (r) => {
             try {
                 const res = await fetch(`/api/rounds?id=${r.id}`);
+                if (!res.ok) return r;
                 return await res.json() as RoundSnapshot;
             } catch {
                 return r;
@@ -132,10 +185,10 @@ async function renderRounds(rounds: RoundSnapshot[]): Promise<string> {
             <table class="table table-sm">
                 <thead>
                     <tr>
-                        <th>R#</th>
-                        <th>Race</th>
-                        <th>Date</th>
-                        <th>Top Drivers</th>
+                        <th>${escapeHtml(tr('seasons.table.round', 'R#'))}</th>
+                        <th>${escapeHtml(tr('seasons.table.race', 'Race'))}</th>
+                        <th>${escapeHtml(tr('seasons.table.date', 'Date'))}</th>
+                        <th>${escapeHtml(tr('seasons.table.top_drivers', 'Top Drivers'))}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -143,15 +196,15 @@ async function renderRounds(rounds: RoundSnapshot[]): Promise<string> {
                         const scores = (r.scores || []).slice(0, 5);
                         return `
                             <tr>
-                                <td class="fw-bold">${r.round}</td>
-                                <td>${r.race_name}</td>
-                                <td class="text-nowrap">${r.race_date}</td>
+                                <td class="fw-bold">${escapeHtml(r.round)}</td>
+                                <td>${escapeHtml(r.race_name)}</td>
+                                <td class="text-nowrap">${escapeHtml(r.race_date)}</td>
                                 <td>
                                     <div class="d-flex gap-3 flex-wrap">
                                         ${scores.map((s, i) => `
                                             <span class="${i === 0 ? 'text-warning fw-bold' : i === 1 ? 'text-secondary' : i === 2 ? 'bronze-text' : ''}">
-                                                ${i === 0 ? '<i class="fa-solid fa-trophy me-1"></i>' : ''}
-                                                ${s.racer_name} <small>(${s.points})</small>
+                                                ${i === 0 ? '<i class="fa-solid fa-trophy me-1" aria-hidden="true"></i>' : ''}
+                                                ${escapeHtml(s.racer_name)} <small>(${escapeHtml(s.points)})</small>
                                             </span>
                                         `).join('')}
                                     </div>
@@ -163,5 +216,12 @@ async function renderRounds(rounds: RoundSnapshot[]): Promise<string> {
             </table>
         </div>`;
 }
+
+document.getElementById('seasons-container')?.addEventListener('click', (event) => {
+    const trigger = (event.target as HTMLElement | null)?.closest('.retry-rounds-btn');
+    if (!trigger) return;
+    renderLoading();
+    void loadSeasonsPage();
+});
 
 loadSeasonsPage();

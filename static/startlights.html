@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#d40000">
     <title>HEAT: Start Lights</title>
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem('theme');
+                if (t !== 'light' && t !== 'dark') {
+                    t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                }
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) { /* storage unavailable */ }
+        })();
+    </script>
     <link rel="manifest" href="/static/manifest.json">
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css">
@@ -189,10 +200,16 @@
             font-family: 'Montserrat', sans-serif;
             font-size: 0.8rem;
             transition: background 0.2s;
+            min-height: 44px;
         }
 
         .sl-controls button:hover {
             background: rgba(255,255,255,0.2);
+        }
+
+        :focus-visible {
+            outline: 3px solid #ff4444;
+            outline-offset: 3px;
         }
 
         /* === GO Animation === */
@@ -233,13 +250,13 @@
 
     <div class="start-lights-container">
         <div class="start-message-area">
-            <div id="start-message"></div>
+            <div id="start-message" role="status" aria-live="polite"></div>
             <div id="start-submessage"></div>
         </div>
-        <div id="start-lights"></div>
+        <div id="start-lights" role="img" aria-label="Five start lights"></div>
     </div>
 
-    <div id="start-status-bar">START LIGHTS • READY</div>
+    <div id="start-status-bar" role="status" aria-live="polite">START LIGHTS • READY</div>
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css">
     <script src="/static/js/startlights.js"></script>

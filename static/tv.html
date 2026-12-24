@@ -6,14 +6,29 @@
     <link rel="manifest" href="/static/manifest.json">
     <meta name="theme-color" content="#d40000">
     <title>HEAT: TV Broadcast</title>
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem('theme');
+                if (t !== 'light' && t !== 'dark') {
+                    t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                }
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) { /* storage unavailable */ }
+        })();
+    </script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css">
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+    <style>
+        :focus-visible { outline: 3px solid var(--primary, #d40000); outline-offset: 2px; }
+    </style>
 </head>
 <body data-page="tv">
+    <a href="#main-content" class="skip-to-content" aria-label="Skip to main content">Skip to content</a>
     <button class="fullscreen-btn" onclick="tvToggleFullscreen()">
         <i aria-hidden="true" class="fa-solid fa-expand me-1"></i>Fullscreen
     </button>
@@ -40,6 +55,7 @@
         </div>
     </div>
 
+    <main id="main-content">
     <div class="tv-header">
         <div class="logo">HEAT</div>
         <div class="race-info">
@@ -62,13 +78,13 @@
         <div class="lap-label">Lap</div>
     </div>
 
-    <div class="tv-leaderboard" id="tv-leaderboard">
+    <div class="tv-leaderboard" id="tv-leaderboard" aria-live="polite">
         <div class="text-center opacity-50 py-5">Waiting for race data...</div>
     </div>
 
-    <div class="tv-commentary" id="tv-commentary"></div>
+    <div class="tv-commentary" id="tv-commentary" aria-live="polite"></div>
 
-    <div class="tv-events" id="tv-events">
+    <div class="tv-events" id="tv-events" aria-live="polite">
         <div class="text-center opacity-50 small">No recent events</div>
     </div>
 
@@ -81,6 +97,7 @@
         </div>
         <div class="clock" id="tv-clock">00:00</div>
     </div>
+    </main>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/static/js/tv.js"></script>

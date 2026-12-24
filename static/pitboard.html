@@ -6,18 +6,35 @@
     <link rel="manifest" href="/static/manifest.json">
     <meta name="theme-color" content="#d40000">
     <title>HEAT: Pit Board</title>
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem('theme');
+                if (t !== 'light' && t !== 'dark') {
+                    t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                }
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) { /* storage unavailable */ }
+        })();
+    </script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css">
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+    <style>
+        :focus-visible { outline: 3px solid var(--primary, #d40000); outline-offset: 2px; }
+        body[data-page="pitboard"] .fullscreen-btn { min-height: 44px; min-width: 44px; }
+    </style>
 
 </head>
 <body data-page="pitboard">
+    <a href="#main-content" class="skip-to-content" aria-label="Skip to main content">Skip to content</a>
     <button class="fullscreen-btn" onclick="pitToggleFullscreen()">
         <i aria-hidden="true" class="fa-solid fa-expand me-1"></i>Fullscreen
     </button>
 
+    <main id="main-content">
     <div class="pit-header">
         <div>
             <h1>PIT BOARD</h1>
@@ -26,12 +43,14 @@
         <div class="race-meta">
             <div id="pit-lap" style="font-family:'Bebas Neue',sans-serif;font-size:2rem;">Lap 0</div>
             <small id="pit-clock">--:--</small>
+            <small id="pit-connection-status" class="d-block" role="status" aria-live="polite"></small>
         </div>
     </div>
 
-    <div class="pit-board" id="pit-board">
+    <div class="pit-board" id="pit-board" aria-live="polite">
         <div class="text-center py-5" style="grid-column:1/-1;">Loading driver data...</div>
     </div>
+    </main>
 
     <div class="pit-footer">
         <div class="pit-weather">

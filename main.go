@@ -177,6 +177,8 @@ func serveTemplate(c *gin.Context, name string, s *app.Server) {
 		activeNav = "library"
 	case "trophies.html":
 		activeNav = "trophies"
+	case "history.html":
+		activeNav = "history"
 	}
 	data := PageData{Version: s.CurrentVersion, ActiveNav: activeNav}
 	var buf bytes.Buffer
@@ -847,6 +849,10 @@ func main() {
 
 		pages.GET("/trophies.html", func(c *gin.Context) {
 			serveTemplate(c, "trophies.html", server)
+		})
+
+		pages.GET("/history.html", func(c *gin.Context) {
+			serveTemplate(c, "history.html", server)
 		})
 
 		pages.GET("/library.html", func(c *gin.Context) {

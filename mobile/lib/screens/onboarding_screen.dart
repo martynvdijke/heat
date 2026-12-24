@@ -1,12 +1,17 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../app_navigator.dart';
 import '../theme/app_theme.dart';
 import '../providers/session_providers.dart';
 import '../providers/push_providers.dart';
 import '../services/session_store.dart';
+
+/// Explicit result state of the server connectivity check.
+enum ServerCheckStatus { idle, checking, success, error }
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -19,8 +24,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _userCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   final _tokenCtrl = TextEditingController();
+  late final TextEditingController _deviceCtrl;
   String _mode = 'director';
   bool _checking = false;
+  ServerCheckStatus _serverStatus = ServerCheckStatus.idle;
   String? _status;
   bool? _oidcEnabled;
   int _ssoGeneration = 0;
@@ -28,6 +35,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int? _selectedRacerId;
   String? _selectedRacerName;
   List<Map<String, dynamic>> _racers = [];
+  bool _obscurePassword = true;
 
   @override
   void initState() {
@@ -37,6 +45,34 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     // user already saved.
     final saved = s.baseUrl;
     _urlCtrl.text = (saved != null && saved.isNotEmpty) ? saved : kDefaultBaseUrl;
+    _deviceCtrl = TextEditingController(text: _defaultDeviceName());
+  }
+
+  String _defaultDeviceName() {
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        return 'Android device';
+      case TargetPlatform.iOS:
+        return 'iOS device';
+      case TargetPlatform.macOS:
+        return 'Mac';
+      case TargetPlatform.windows:
+        return 'Windows PC';
+      case TargetPlatform.linux:
+        return 'Linux PC';
+      case TargetPlatform.fuchsia:
+        return 'Fuchsia device';
+    }
+  }
+
+  @override
+  void dispose() {
+    _urlCtrl.dispose();
+    _userCtrl.dispose();
+    _passCtrl.dispose();
+    _tokenCtrl.dispose();
+    _deviceCtrl.dispose();
+    super.dispose();
   }
 
   /// Persists the server the user is about to talk to.
@@ -52,38 +88,58 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     return v;
   }
 
+  void _setStatus(ServerCheckStatus status, String message) {
+    if (!mounted) return;
+    setState(() {
+      _serverStatus = status;
+      _status = message;
+    });
+  }
+
   Future<void> _checkReachability() async {
-    setState(() { _checking = true; _status = null; });
     final base = _normalizedBase(_urlCtrl.text);
-    if (base.isEmpty) { setState(() { _status = 'Enter server URL'; _checking = false; }); return; }
+    if (base.isEmpty) {
+      _setStatus(ServerCheckStatus.error, 'Enter server URL');
+      return;
+    }
+    setState(() {
+      _checking = true;
+      _serverStatus = ServerCheckStatus.checking;
+      _status = null;
+    });
     await _persistBase();
     if (!mounted) return;
     final api = ref.read(apiClientProvider);
     try {
-      await api.fetchRaceState();
-      if (!mounted) return;
-      setState(() => _status = 'Server reachable');
-    } catch (_) {
       try {
+        await api.fetchRaceState();
+      } catch (_) {
         await api.fetchRacers();
-        if (!mounted) return;
-        setState(() => _status = 'Server reachable');
-      } catch (e) {
-        if (!mounted) return;
-        setState(() => _status = 'Cannot reach server: $e');
-        _checking = false;
-        return;
       }
-    }
-    final enabled = await api.checkOidcEnabled();
-    if (!mounted) return;
-    try {
-      final racers = await api.fetchRacers();
       if (!mounted) return;
-      _racers = racers.map((r) => {'id': r.id, 'name': r.name}).toList();
-    } catch (_) {}
-    if (!mounted) return;
-    setState(() { _oidcEnabled = enabled; _checking = false; });
+      final enabled = await api.checkOidcEnabled();
+      if (!mounted) return;
+      List<Map<String, dynamic>> racers = [];
+      try {
+        final list = await api.fetchRacers();
+        racers = list.map((r) => {'id': r.id, 'name': r.name}).toList();
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() {
+        _serverStatus = ServerCheckStatus.success;
+        _status = 'Server reachable';
+        _oidcEnabled = enabled;
+        _racers = racers;
+        _checking = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _serverStatus = ServerCheckStatus.error;
+        _status = 'Cannot reach server: $e';
+        _checking = false;
+      });
+    }
   }
 
   /// Enables Android push after a successful sign-in. Best effort: a server
@@ -96,30 +152,54 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
   }
 
+  void _goAfterLogin() {
+    if (!mounted) return;
+    Navigator.of(context).pushReplacementNamed(consumePostLoginRoute());
+  }
+
   Future<void> _loginDirector() async {
-    setState(() { _checking = true; _status = null; });
+    final username = _userCtrl.text.trim();
+    final password = _passCtrl.text;
+    if (username.isEmpty || password.isEmpty) {
+      _setStatus(ServerCheckStatus.error, 'Enter username and password');
+      return;
+    }
+    setState(() {
+      _checking = true;
+      _status = null;
+      _serverStatus = ServerCheckStatus.idle;
+    });
     try {
       await _persistBase();
-      await ref.read(apiClientProvider).loginRaceDirector(_userCtrl.text.trim(), _passCtrl.text);
+      await ref.read(apiClientProvider).loginRaceDirector(username, password);
       unawaited(_enablePush());
-      if (mounted) Navigator.of(context).pushReplacementNamed('/home');
+      _goAfterLogin();
     } catch (e) {
-      if (mounted) setState(() => _status = 'Login failed: $e');
+      _setStatus(ServerCheckStatus.error, 'Login failed: $e');
     } finally {
       if (mounted) setState(() => _checking = false);
     }
   }
 
   Future<void> _loginPlayerPick() async {
-    if (_selectedRacerId == null) { setState(() => _status = 'Pick a racer'); return; }
-    setState(() { _checking = true; });
+    if (_selectedRacerId == null) {
+      _setStatus(ServerCheckStatus.error, 'Pick a racer');
+      return;
+    }
+    setState(() {
+      _checking = true;
+      _status = null;
+      _serverStatus = ServerCheckStatus.idle;
+    });
     try {
       await _persistBase();
-      await ref.read(apiClientProvider).loginPlayer(_selectedRacerId!, 'android');
+      var deviceName = _deviceCtrl.text.trim();
+      if (deviceName.isEmpty) deviceName = _defaultDeviceName();
+      await ref.read(apiClientProvider).loginPlayer(_selectedRacerId!, deviceName);
       unawaited(_enablePush());
-      if (mounted) Navigator.of(context).pushReplacementNamed('/home');
+      _goAfterLogin();
     } catch (e) {
-      if (mounted) setState(() => _status = 'Player login failed: $e');
+      _setStatus(ServerCheckStatus.error, 'Player login failed: $e');
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -127,8 +207,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Future<void> _validateToken() async {
     final t = _tokenCtrl.text.trim();
-    if (t.isEmpty) return;
-    setState(() { _checking = true; });
+    if (t.isEmpty) {
+      _setStatus(ServerCheckStatus.error, 'Paste a player token');
+      return;
+    }
+    setState(() {
+      _checking = true;
+      _status = null;
+      _serverStatus = ServerCheckStatus.idle;
+    });
     try {
       await _persistBase();
       final data = await ref.read(apiClientProvider).validatePlayerToken(t);
@@ -136,9 +223,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       final rname = data['racer_name'] as String;
       await ref.read(sessionStoreProvider).setPlayerToken(t, rid, rname);
       unawaited(_enablePush());
-      if (mounted) Navigator.of(context).pushReplacementNamed('/home');
+      _goAfterLogin();
     } catch (e) {
-      if (mounted) setState(() => _status = 'Invalid token: $e');
+      _setStatus(ServerCheckStatus.error, 'Invalid token: $e');
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -149,6 +236,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     setState(() {
       _checking = false;
       _ssoWaiting = false;
+      _serverStatus = ServerCheckStatus.idle;
       _status = 'Sign-in cancelled';
     });
   }
@@ -156,7 +244,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Future<void> _openSso() async {
     final base = _normalizedBase(_urlCtrl.text);
     if (base.isEmpty) {
-      setState(() => _status = 'Enter server URL');
+      _setStatus(ServerCheckStatus.error, 'Enter server URL');
       return;
     }
     final generation = ++_ssoGeneration;
@@ -164,6 +252,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     setState(() {
       _checking = true;
       _ssoWaiting = false;
+      _serverStatus = ServerCheckStatus.checking;
       _status = 'Opening your browser…';
     });
     await store.setBaseUrl(base);
@@ -196,7 +285,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             }
             await store.setSessionCookie(session);
             unawaited(_enablePush());
-            if (mounted) Navigator.of(context).pushReplacementNamed('/home');
+            _goAfterLogin();
             return;
           case 'error':
             throw Exception(result['error'] ?? 'Sign-in failed');
@@ -205,7 +294,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       throw Exception('Sign-in timed out');
     } catch (e) {
       if (mounted && generation == _ssoGeneration) {
-        setState(() => _status = 'SSO login failed: $e');
+        _setStatus(ServerCheckStatus.error, 'SSO login failed: $e');
       }
     } finally {
       if (mounted && generation == _ssoGeneration) {
@@ -219,8 +308,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final reachable = _status != null && _status!.contains('reachable');
-    final error = _status != null && !reachable;
+    final reachable = _serverStatus == ServerCheckStatus.success;
+    final error = _serverStatus == ServerCheckStatus.error;
+    final checking = _serverStatus == ServerCheckStatus.checking;
     return Scaffold(
       backgroundColor: AppTheme.bg,
       body: SafeArea(
@@ -229,7 +319,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             // Header
             Row(children: [
-              Container(width: 40, height: 40, decoration: BoxDecoration(color: AppTheme.accent, borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.flag, color: Color(0xFF0B0B0B))),
+              Container(width: 40, height: 40, decoration: BoxDecoration(color: AppTheme.accent, borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.flag, color: AppTheme.onAccent)),
               const SizedBox(width: 12),
               const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('HEAT', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 2.4, color: AppTheme.textPrimary)),
@@ -247,7 +337,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   const SizedBox(width: 10),
                   const Text('SERVER', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: AppTheme.textSecondary)),
                   const Spacer(),
-                  if (reachable) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: AppTheme.stateRacing.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(99), border: Border.all(color: AppTheme.stateRacing.withValues(alpha: 0.24))), child: Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 6, height: 6, decoration: const BoxDecoration(color: AppTheme.stateRacing, shape: BoxShape.circle)), const SizedBox(width: 6), const Text('ONLINE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: AppTheme.stateRacing))])),
+                  if (reachable) Semantics(label: 'Server online', child: Container(key: const Key('serverOnlineChip'), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: AppTheme.stateRacing.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(99), border: Border.all(color: AppTheme.stateRacing.withValues(alpha: 0.24))), child: Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 6, height: 6, decoration: const BoxDecoration(color: AppTheme.stateRacing, shape: BoxShape.circle)), const SizedBox(width: 6), const Text('ONLINE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: AppTheme.stateRacing))]))),
                 ]),
                 const SizedBox(height: 12),
                 const Text(
@@ -260,22 +350,24 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   key: const Key('serverUrlField'),
                   controller: _urlCtrl,
                   style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary),
+                  keyboardType: TextInputType.url,
                   decoration: const InputDecoration(labelText: 'Server URL', border: OutlineInputBorder()),
                 ),
                 const SizedBox(height: 12),
                 SizedBox(
-                  height: 44,
+                  height: 48,
                   child: ElevatedButton(
                     key: const Key('connectButton'),
                     onPressed: _checking ? null : _checkReachability,
                     child: _checking
-                        ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF0B0B0B)))
+                        ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onAccent))
                         : const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.wifi_tethering, size: 16), SizedBox(width: 8), Text('CHECK CONNECTION')]),
                   ),
                 ),
                 if (_status != null) ...[
                   const SizedBox(height: 10),
                   AnimatedContainer(
+                    key: const Key('serverStatusBanner'),
                     duration: const Duration(milliseconds: 200),
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
@@ -284,9 +376,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       border: Border.all(color: reachable ? AppTheme.stateRacing.withValues(alpha: 0.22) : error ? AppTheme.stateDnf.withValues(alpha: 0.22) : AppTheme.borderCol),
                     ),
                     child: Row(children: [
-                      Icon(reachable ? Icons.check_circle : Icons.error_outline, size: 14, color: reachable ? AppTheme.stateRacing : AppTheme.stateDnf),
+                      Icon(reachable ? Icons.check_circle : error ? Icons.error_outline : Icons.info_outline, size: 14, color: reachable ? AppTheme.stateRacing : error ? AppTheme.stateDnf : AppTheme.textSecondary),
                       const SizedBox(width: 8),
-                      Expanded(child: Text(_status!, style: TextStyle(fontSize: 12, color: reachable ? AppTheme.stateRacing : AppTheme.stateDnf))),
+                      Expanded(child: Text(_status!, style: TextStyle(fontSize: 12, color: reachable ? AppTheme.stateRacing : error ? AppTheme.stateDnf : AppTheme.textSecondary))),
+                      if (checking)
+                        const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.textSecondary)),
                     ]),
                   ),
                 ],
@@ -329,15 +423,39 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Widget _directorPane() {
     return Column(key: const ValueKey('director'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      TextField(controller: _userCtrl, style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary), decoration: const InputDecoration(labelText: 'Username', hintText: 'director', border: OutlineInputBorder())),
+      TextField(
+        key: const Key('usernameField'),
+        controller: _userCtrl,
+        style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary),
+        decoration: const InputDecoration(labelText: 'Username', hintText: 'director', border: OutlineInputBorder()),
+      ),
       const SizedBox(height: 12),
-      TextField(controller: _passCtrl, style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary), decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder()), obscureText: true),
+      TextField(
+        key: const Key('passwordField'),
+        controller: _passCtrl,
+        style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary),
+        decoration: InputDecoration(
+          labelText: 'Password',
+          border: const OutlineInputBorder(),
+          suffixIcon: IconButton(
+            key: const Key('passwordVisibility'),
+            tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+            icon: Icon(
+              _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+              size: 18,
+              color: AppTheme.textSecondary,
+            ),
+            onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+          ),
+        ),
+        obscureText: _obscurePassword,
+      ),
       const SizedBox(height: 12),
-      SizedBox(height: 44, child: ElevatedButton(onPressed: _checking ? null : _loginDirector, child: const Text('SIGN IN AS RACE DIRECTOR'))),
+      SizedBox(height: 48, child: ElevatedButton(onPressed: _checking ? null : _loginDirector, child: const Text('SIGN IN AS RACE DIRECTOR'))),
       if (_oidcEnabled == true) ...[
         const SizedBox(height: 10),
         SizedBox(
-          height: 44,
+          height: 48,
           child: OutlinedButton(
             key: const Key('ssoButton'),
             onPressed: _checking ? null : _openSso,
@@ -371,17 +489,49 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Widget _playerPane() {
     return Column(key: const ValueKey('player'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (_racers.isNotEmpty)
+      if (_racers.isNotEmpty) ...[
         DropdownButtonFormField<int>(
           key: const Key('racerField'),
           decoration: const InputDecoration(labelText: 'Pick racer', border: OutlineInputBorder()),
           dropdownColor: AppTheme.surface2,
           style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary),
           items: _racers.map((r) => DropdownMenuItem<int>(value: r['id'] as int, child: Text(r['name'] as String))).toList(),
-          onChanged: (v) => setState(() { _selectedRacerId = v; _selectedRacerName = _racers.firstWhere((e) => e['id'] == v)['name'] as String; }),
+          onChanged: (v) => setState(() {
+            _selectedRacerId = v;
+            _selectedRacerName = _racers.firstWhere((e) => e['id'] == v)['name'] as String;
+          }),
         ),
-      if (_racers.isNotEmpty) const SizedBox(height: 12),
-      SizedBox(height: 44, child: ElevatedButton(key: const Key('loginButton'), onPressed: _checking ? null : _loginPlayerPick, child: Text(_selectedRacerName == null ? 'LOGIN AS SELECTED RACER' : 'LOGIN AS $_selectedRacerName'))),
+        const SizedBox(height: 12),
+      ] else ...[
+        Container(
+          key: const Key('playerEmptyHint'),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: AppTheme.surface,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppTheme.borderCol),
+          ),
+          child: const Row(children: [
+            Icon(Icons.info_outline, size: 14, color: AppTheme.textDim),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'No racers loaded yet. Check the connection above to load the racer list, or paste an existing token below.',
+                style: TextStyle(fontSize: 11, color: AppTheme.textSecondary, height: 1.35),
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 12),
+      ],
+      TextField(
+        key: const Key('deviceNameField'),
+        controller: _deviceCtrl,
+        style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary),
+        decoration: const InputDecoration(labelText: 'Device name', hintText: 'Shown in your sessions', border: OutlineInputBorder()),
+      ),
+      const SizedBox(height: 12),
+      SizedBox(height: 48, child: ElevatedButton(key: const Key('loginButton'), onPressed: _checking ? null : _loginPlayerPick, child: Text(_selectedRacerName == null ? 'LOGIN AS SELECTED RACER' : 'LOGIN AS $_selectedRacerName'))),
       const SizedBox(height: 16),
       Container(height: 1, color: AppTheme.borderCol),
       const SizedBox(height: 12),
@@ -389,7 +539,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       const SizedBox(height: 8),
       TextField(controller: _tokenCtrl, style: const TextStyle(fontSize: 13, color: AppTheme.textPrimary, fontFeatures: [FontFeature.tabularFigures()]), decoration: const InputDecoration(labelText: 'Player token', hintText: 'paste token', border: OutlineInputBorder())),
       const SizedBox(height: 10),
-      SizedBox(height: 44, child: OutlinedButton(onPressed: _checking ? null : _validateToken, child: const Text('VALIDATE TOKEN & CONTINUE'))),
+      SizedBox(height: 48, child: OutlinedButton(onPressed: _checking ? null : _validateToken, child: const Text('VALIDATE TOKEN & CONTINUE'))),
     ]);
   }
 }

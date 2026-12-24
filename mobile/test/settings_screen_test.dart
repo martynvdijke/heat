@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:heat/providers/push_providers.dart';
 import 'package:heat/providers/session_providers.dart';
 import 'package:heat/screens/settings_screen.dart';
 import 'package:heat/services/session_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'test_fakes.dart';
 
 void main() {
+  setUp(mockSecureStorage);
+
   testWidgets('deletion requires the typed word DELETE', (tester) async {
     SharedPreferences.setMockInitialValues({
       'base_url': 'https://heat.example.org',
@@ -17,11 +21,16 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final store = SessionStore(prefs);
     await tester.pumpWidget(ProviderScope(
-      overrides: [sessionStoreProvider.overrideWithValue(store)],
+      overrides: [
+        sessionStoreProvider.overrideWithValue(store),
+        pushServiceProvider.overrideWithValue(FakePushService(store: store)),
+      ],
       child: const MaterialApp(home: SettingsScreen()),
     ));
 
     expect(find.text('Delete racer identity'), findsOneWidget);
+    await tester.ensureVisible(find.text('Delete racer identity'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Delete racer identity'));
     await tester.pumpAndSettle();
 
@@ -46,7 +55,10 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final store = SessionStore(prefs);
     await tester.pumpWidget(ProviderScope(
-      overrides: [sessionStoreProvider.overrideWithValue(store)],
+      overrides: [
+        sessionStoreProvider.overrideWithValue(store),
+        pushServiceProvider.overrideWithValue(FakePushService(store: store)),
+      ],
       child: const MaterialApp(home: SettingsScreen()),
     ));
 

@@ -1,12 +1,6 @@
 {{define "title"}}Delete your account - HEAT{{end}}
 
-{{define "nav"}}
-<ul class="mb-0 d-flex flex-wrap gap-3 list-unstyled justify-content-center">
-    <li><a href="/" class="text-uppercase"><i class="fa-solid fa-house me-2"></i>Home</a></li>
-    <li><a href="/privacy" class="text-uppercase"><i class="fa-solid fa-shield-halved me-2"></i>Privacy</a></li>
-    <li><a href="/terms" class="text-uppercase"><i class="fa-solid fa-file-contract me-2"></i>Terms</a></li>
-</ul>
-{{end}}
+{{define "sharedNav"}}{{template "sharedNavStatic" .}}{{end}}
 
 {{define "content"}}
 <section class="mb-4">

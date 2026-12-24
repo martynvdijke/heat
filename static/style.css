@@ -9,6 +9,16 @@
     --border-width: 3px;
     --card-shadow: rgba(0,0,0,0.1);
     --vintage-opacity: 0.12;
+    /* Map Bootstrap's tokens onto the theme so tables, muted text and form
+       controls follow light/dark instead of Bootstrap's fixed defaults. */
+    --bs-body-color: var(--text-main);
+    --bs-body-bg: var(--background);
+    --bs-emphasis-color: var(--text-main);
+    --bs-secondary-color: var(--text-muted);
+    --bs-border-color: var(--border-color);
+    --bs-heading-color: var(--text-main);
+    --bs-secondary-bg: var(--surface);
+    --bs-tertiary-bg: var(--background);
 }
 
 [data-theme="dark"] {
@@ -19,6 +29,48 @@
     --border-color: #333333;
     --card-shadow: rgba(0,0,0,0.5);
     --vintage-opacity: 0.05;
+    color-scheme: dark;
+}
+
+/* Shared focus ring for keyboard users (mouse clicks stay clean). */
+:focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.header-controls {
+    flex-shrink: 0;
+}
+
+.skip-link {
+    position: fixed;
+    top: 0.5rem;
+    left: 0.75rem;
+    z-index: 3000;
+    background: var(--primary);
+    color: #fff;
+    padding: 0.6rem 1rem;
+    border-radius: 4px;
+    font-weight: 700;
+    text-decoration: none;
+    transform: translateY(-160%);
+    transition: transform 0.15s ease;
+}
+
+.skip-link:focus {
+    transform: translateY(0);
+    color: #fff;
+}
+
+main:focus {
+    outline: none;
+}
+
+main :focus-visible,
+nav a:focus-visible,
+button:focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 2px;
 }
 
 * {
@@ -88,11 +140,11 @@ header {
 .racing-stripes {
     position: absolute;
     bottom: -8px; left: 0; width: 100%; height: 8px;
-    background: linear-gradient(90deg, 
-        transparent 0%, transparent 40%, 
-        white 40%, white 45%, 
-        transparent 45%, transparent 50%, 
-        white 50%, white 55%, 
+    background: linear-gradient(90deg,
+        transparent 0%, transparent 40%,
+        white 40%, white 45%,
+        transparent 45%, transparent 50%,
+        white 50%, white 55%,
         transparent 55%
     );
     opacity: 0.2;
@@ -139,6 +191,102 @@ nav a:hover, nav a.active { color: var(--primary) !important; }
     }
 }
 
+/* Phones: the nav is a collapsible panel with one item per row instead of
+   nine links wrapping across several lines. Desktop keeps the inline row. */
+@media (max-width: 767.98px) {
+    #mainNav {
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 8px;
+        margin-top: 0.75rem;
+        padding: 0.25rem 0.75rem;
+        max-height: calc(100dvh - 150px);
+        overflow-y: auto;
+    }
+
+    #mainNav .nav-list {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0 !important;
+    }
+
+    #mainNav .nav-list li {
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    #mainNav .nav-list li:last-child {
+        border-bottom: none;
+    }
+
+    #mainNav .nav-list a {
+        display: block;
+        padding: 0.65rem 0.25rem;
+        font-size: 1.15rem;
+    }
+}
+
+.lang-toggle {
+    font-size: 0.75rem;
+    padding: 0.2rem 0.5rem;
+}
+
+.form-check-input:checked {
+    background-color: var(--primary);
+    border-color: var(--primary);
+}
+
+[data-theme="dark"] .form-check-input {
+    background-color: #2a2a2a;
+    border-color: #555;
+}
+
+[data-theme="dark"] .form-check-input:checked {
+    background-color: var(--primary);
+    border-color: var(--primary);
+}
+
+[data-theme="dark"] .dropdown-menu,
+[data-theme="dark"] .modal-content {
+    background: var(--surface);
+    border-color: var(--border-color);
+    color: var(--text-main);
+}
+
+[data-theme="dark"] .dropdown-item {
+    color: var(--text-main);
+}
+
+[data-theme="dark"] .dropdown-item:hover,
+[data-theme="dark"] .dropdown-item:focus {
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+}
+
+[data-theme="dark"] .alert-warning {
+    --bs-alert-color: #ffe08a;
+    --bs-alert-bg: #3a2d05;
+    --bs-alert-border-color: #665200;
+    --bs-alert-link-color: #ffe08a;
+}
+
+[data-theme="dark"] .alert-danger {
+    --bs-alert-color: #f8b4b4;
+    --bs-alert-bg: #3a1414;
+    --bs-alert-border-color: #7a2222;
+    --bs-alert-link-color: #f8b4b4;
+}
+
+/* Tables blend with the card surface and follow the theme tokens. */
+.table {
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--text-main);
+    --bs-table-border-color: var(--border-color);
+    --bs-table-striped-color: var(--text-main);
+    --bs-table-striped-bg: rgba(127, 127, 127, 0.12);
+    --bs-table-hover-color: var(--text-main);
+    --bs-table-hover-bg: rgba(127, 127, 127, 0.12);
+}
+
 h2 {
     font-family: 'Bebas Neue', sans-serif;
     font-size: clamp(1.6rem, 4vw, 2.8rem);
@@ -162,6 +310,26 @@ h2::before {
     box-shadow: 12px 12px 0px var(--card-shadow);
 }
 
+.race-card h1, .race-card h2, .race-card h3, .race-card h4, .race-card h5, .race-card h6 {
+    color: inherit;
+}
+
+.race-card a {
+    color: #ffe3e3;
+    text-decoration: underline;
+}
+
+.race-card a:hover, .race-card a:focus {
+    color: #fff;
+}
+
+.race-card code {
+    color: #ffd7d7;
+    background: rgba(0, 0, 0, 0.35);
+    padding: 0.1em 0.35em;
+    border-radius: 3px;
+}
+
 .country { font-family: 'Bebas Neue', sans-serif; font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1; }
 .track { font-weight: 700; color: #ffeb3b; text-transform: uppercase; letter-spacing: 1px; }
 
@@ -178,31 +346,31 @@ h2::before {
 .time span { display: block; font-size: 0.7rem; opacity: 0.6; margin-top: 5px; }
 
 .custom-table { border-collapse: separate; border-spacing: 0 12px; }
-.custom-table thead th { 
-    font-family: 'Bebas Neue', sans-serif; 
-    font-size: clamp(1rem, 2vw, 1.3rem); 
+.custom-table thead th {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(1rem, 2vw, 1.3rem);
     color: var(--text-muted);
     border: none;
 }
 
-.custom-table tbody tr { 
-    background: var(--surface); 
+.custom-table tbody tr {
+    background: var(--surface);
     border: var(--border-width) solid var(--border-color);
     box-shadow: 6px 6px 0px var(--card-shadow);
     transition: transform 0.2s;
 }
 
-.custom-table td { 
-    padding: 20px 10px; 
+.custom-table td {
+    padding: 20px 10px;
     vertical-align: middle;
     border-top: var(--border-width) solid var(--border-color);
     border-bottom: var(--border-width) solid var(--border-color);
     color: var(--text-main);
 }
 
-.custom-table td:first-child { 
-    border-left: var(--border-width) solid var(--border-color); 
-    font-family: 'Bebas Neue', sans-serif; 
+.custom-table td:first-child {
+    border-left: var(--border-width) solid var(--border-color);
+    font-family: 'Bebas Neue', sans-serif;
     font-size: clamp(1.2rem, 2.5vw, 1.8rem);
 }
 
@@ -264,17 +432,17 @@ h2::before {
     box-shadow: 5px 5px 0px var(--card-shadow);
 }
 
-.standing-item .rank { 
-    font-family: 'Bebas Neue', sans-serif; 
-    font-size: clamp(1.5rem, 3vw, 2rem); 
-    width: clamp(32px, 6vw, 40px); 
-    color: var(--primary); 
+.standing-item .rank {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    width: clamp(32px, 6vw, 40px);
+    color: var(--primary);
 }
 
-.standing-item .points { 
-    font-family: 'Bebas Neue', sans-serif; 
-    font-size: clamp(1.1rem, 2vw, 1.4rem); 
-    background: #111; 
+.standing-item .points {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(1.1rem, 2vw, 1.4rem);
+    background: #111;
     color: #fff;
     padding: 2px 12px;
 }
@@ -1161,8 +1329,8 @@ body[data-page="replay"] { background:var(--background); color:var(--text-main);
 .race-selector { max-width:400px; margin:0 auto; }
 
 /* === Controller Page === */
-body[data-page="controller"] { 
-    touch-action: manipulation; 
+body[data-page="controller"] {
+    touch-action: manipulation;
     padding-bottom: 80px;
     font-size: 18px;
     background-color: var(--background);
@@ -1213,10 +1381,10 @@ body[data-page="controller"] .navbar a {
     --heat-red: #d40000;
     --heat-dark: #111;
 }
-.admin-header { 
-    background: var(--heat-dark); 
-    color: white; 
-    padding: 1rem 0; 
+.admin-header {
+    background: var(--heat-dark);
+    color: white;
+    padding: 1rem 0;
     border-bottom: 4px solid var(--heat-red);
 }
 .admin-header h1 {
@@ -1226,22 +1394,22 @@ body[data-page="controller"] .navbar a {
     font-size: clamp(0.75rem, 2vw, 0.875rem);
     white-space: nowrap;
 }
-.card { 
-    border: none; 
-    border-radius: 10px; 
-    box-shadow: 0 4px 12px rgba(0,0,0,0.05); 
-    margin-bottom: 20px; 
+.card {
+    border: none;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    margin-bottom: 20px;
 }
 .tab-pane {
     padding: 1.5rem 0;
 }
-.card-header { 
-    background: white; 
-    border-bottom: 1px solid #eee; 
-    font-weight: 700; 
-    color: #333; 
-    padding: 15px 20px; 
-    border-radius: 10px 10px 0 0 !important; 
+.card-header {
+    background: transparent;
+    border-bottom: 1px solid var(--border-color);
+    font-weight: 700;
+    color: var(--text-main);
+    padding: 15px 20px;
+    border-radius: 10px 10px 0 0 !important;
     font-size: clamp(0.9rem, 2vw, 1rem);
 }
 .btn-primary { background: var(--heat-red); border-color: var(--heat-red); }
@@ -1255,12 +1423,12 @@ body[data-page="controller"] .navbar a {
 .bg-black { background-color: #333333; }
 .bg-purple { background-color: #9b59b6; }
 .bg-orange { background-color: #e67e22; }
-.table thead th { 
-    background: #f8f9fa; 
-    text-transform: uppercase; 
-    font-size: 0.75rem; 
-    letter-spacing: 0.05em; 
-    color: #666;
+.table thead th {
+    background: rgba(127, 127, 127, 0.08);
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
     white-space: nowrap;
 }
 .table td, .table th {
@@ -1271,20 +1439,20 @@ body[data-page="controller"] .navbar a {
     flex-wrap: wrap;
     gap: 0.25rem;
 }
-.nav-tabs .nav-link { 
-    color: #666; 
-    font-weight: 600; 
-    border: none; 
+.nav-tabs .nav-link {
+    color: var(--text-muted);
+    font-weight: 600;
+    border: none;
     padding: 0.75rem 1rem;
     font-size: clamp(0.8rem, 2vw, 0.95rem);
     white-space: nowrap;
     border-radius: 8px 8px 0 0;
     transition: all 0.2s;
 }
-.nav-tabs .nav-link.active { 
-    color: var(--heat-red); 
-    border-bottom: 3px solid var(--heat-red); 
-    background: white;
+.nav-tabs .nav-link.active {
+    color: var(--heat-red);
+    border-bottom: 3px solid var(--heat-red);
+    background: var(--surface);
 }
 .nav-tabs .nav-link:hover {
     background: rgba(212, 0, 0, 0.1);
@@ -1349,19 +1517,19 @@ body[data-page="controller"] .navbar a {
 .badge-log-info { background: #0d6efd; color: #fff; }
 .badge-log-warn { background: var(--warning); color: #000; }
 .badge-log-error { background: var(--danger); color: #fff; }
-.table-sm tbody tr:hover { background: #f8f9fa; }
+.table-sm tbody tr:hover { background: rgba(127, 127, 127, 0.12); }
 .trace-id { font-family: monospace; font-size: 0.75rem; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
 
 /* === Driver Page === */
 :root { --heat-red: #d40000; --heat-dark: #111; }
-.stats-card { background: white; border-radius: 16px; box-shadow: 0 8px 32px rgba(0,0,0,0.1); max-width: 500px; width: 100%; overflow: hidden; }
+.stats-card { background: var(--surface); color: var(--text-main); border-radius: 16px; box-shadow: 0 8px 32px rgba(0,0,0,0.1); max-width: 500px; width: 100%; overflow: hidden; }
 .driver-header { background: linear-gradient(135deg, var(--heat-dark), #333); color: white; padding: 2rem; text-align: center; }
 .driver-header img { width: 96px; height: 96px; border-radius: 50%; border: 4px solid var(--heat-red); object-fit: cover; }
 .driver-header h2 { margin-top: 1rem; font-weight: 700; }
-.stat-item { padding: 1rem 1.5rem; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+.stat-item { padding: 1rem 1.5rem; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
 .stat-item:last-child { border-bottom: none; }
-.stat-label { color: #666; font-weight: 600; font-size: 0.9rem; }
-.stat-value { font-weight: 700; font-size: 1.1rem; color: var(--heat-dark); }
+.stat-label { color: var(--text-muted); font-weight: 600; font-size: 0.9rem; }
+.stat-value { font-weight: 700; font-size: 1.1rem; color: var(--text-main); }
 .stat-value.gold { color: #d4a017; }
 .stat-value.silver { color: #8a8a8a; }
 .stat-value.bronze { color: #cd7f32; }
@@ -1373,8 +1541,8 @@ body[data-page="controller"] .navbar a {
 /* === Login Page === */
 .login-card { background: #1a1a1a; border: 1px solid #333; border-radius: 10px; padding: 40px; width: 100%; max-width: 400px; }
 .admin-header { background: var(--primary); color: white; padding: 10px 20px; border-radius: 5px; margin-bottom: 30px; text-align: center; }
-.form-control { background: #2a2a2a; border: 1px solid #444; color: white; }
-.form-control:focus { background: #333; border-color: var(--primary); color: white; }
+.form-control { background: var(--surface); border: 1px solid var(--border-color); color: var(--text-main); }
+.form-control:focus { background: var(--surface); border-color: var(--primary); color: var(--text-main); box-shadow: 0 0 0 2px rgba(212, 0, 0, 0.2); }
 .btn-primary { background: var(--primary); border-color: var(--primary); }
 .btn-primary:hover { background: #b30000; border-color: #b30000; }
 
@@ -1384,8 +1552,8 @@ body[data-page="controller"] .navbar a {
     flex-wrap: wrap;
     gap: 0.25rem 1rem;
     align-items: center;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: var(--surface);
+    border: 1px solid var(--border-color);
     border-radius: 0.5rem;
     padding: 0.5rem 0.9rem;
     max-width: 640px;

@@ -3,62 +3,67 @@
 {{define "head"}}
 <style>
 .trophy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1.5rem; }
-.trophy-card { background: var(--card-bg, #1a1a2e); border: 1px solid var(--border-color, #333); border-radius: 12px; padding: 1.5rem; text-align: center; transition: all 0.3s ease; }
-.trophy-card:hover { transform: translateY(-5px); box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+.trophy-card { background: var(--surface); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.5rem; text-align: center; transition: all 0.3s ease; }
+.trophy-card:hover { transform: translateY(-5px); box-shadow: 0 10px 30px var(--card-shadow); }
 .trophy-card.locked { opacity: 0.4; filter: grayscale(1); }
 .achievement-badge { width: 70px; height: 70px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; font-size: 1.75rem; }
 .achievement-badge.gold { background: linear-gradient(135deg, #ffd700, #ffaa00); color: #333; }
 .achievement-badge.silver { background: linear-gradient(135deg, #c0c0c0, #888); color: #333; }
 .achievement-badge.bronze { background: linear-gradient(135deg, #cd7f32, #8b4513); color: #333; }
 .achievement-badge.platinum { background: linear-gradient(135deg, #e5e4e2, #a0a0a0); color: #333; }
-.achievement-badge.special { background: linear-gradient(135deg, #ff6b6b, #ff0000); }
-.progress-bar-mini { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.1); margin-top: 0.5rem; overflow: hidden; }
-.progress-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--secondary)); border-radius: 3px; transition: width 0.5s ease; }
+.achievement-badge.special { background: linear-gradient(135deg, #ff6b6b, #ff0000); color: #fff; }
+.progress-bar-mini { height: 6px; border-radius: 3px; background: rgba(127, 127, 127, 0.25); margin-top: 0.5rem; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--primary), #ffb300); border-radius: 3px; transition: width 0.5s ease; }
 </style>
 {{end}}
 
 {{define "content"}}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h1 class="mb-0"><i class="fa-solid fa-trophy me-2"></i>Trophy Room</h1>
-    <select id="driver-select" class="form-select w-auto">
-        <option value="">Select Driver</option>
-    </select>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <h1 class="mb-0"><i class="fa-solid fa-trophy me-2" aria-hidden="true"></i><span data-i18n="trophies.heading">Trophy Room</span></h1>
+    <div>
+        <label for="driver-select" class="visually-hidden" data-i18n="trophies.select_driver">Select driver</label>
+        <select id="driver-select" class="form-select w-auto" disabled>
+            <option value="" data-i18n="trophies.loading_drivers">Loading drivers...</option>
+        </select>
+    </div>
 </div>
+
+<div id="trophies-status" class="alert d-none" role="alert"></div>
 
 <div class="row g-4 mb-5">
     <div class="col-md-4">
         <div class="stat-card">
-            <i class="fa-solid fa-trophy"></i>
+            <i class="fa-solid fa-trophy" aria-hidden="true"></i>
             <span class="stat-value" id="total-trophies">0</span>
-            <span class="stat-label">Wins</span>
+            <span class="stat-label" data-i18n="stats.wins">Wins</span>
         </div>
     </div>
     <div class="col-md-4">
         <div class="stat-card">
-            <i class="fa-solid fa-medal"></i>
+            <i class="fa-solid fa-medal" aria-hidden="true"></i>
             <span class="stat-value" id="total-badges">0</span>
-            <span class="stat-label">Badges</span>
+            <span class="stat-label" data-i18n="trophies.badges">Badges</span>
         </div>
     </div>
     <div class="col-md-4">
         <div class="stat-card">
-            <i class="fa-solid fa-fire"></i>
+            <i class="fa-solid fa-fire" aria-hidden="true"></i>
             <span class="stat-value" id="completion-rate">0%</span>
-            <span class="stat-label">Complete</span>
+            <span class="stat-label" data-i18n="trophies.complete">Complete</span>
         </div>
     </div>
 </div>
 
-<h3 class="mb-3"><i class="fa-solid fa-crown me-2"></i>Race Wins</h3>
+<h3 class="mb-3"><i class="fa-solid fa-crown me-2" aria-hidden="true"></i><span data-i18n="trophies.race_wins">Race Wins</span></h3>
 <div class="trophy-grid mb-5" id="race-wins-grid"></div>
 
-<h3 class="mb-3"><i class="fa-solid fa-flag-checkered me-2"></i>Podium Finishes</h3>
+<h3 class="mb-3"><i class="fa-solid fa-flag-checkered me-2" aria-hidden="true"></i><span data-i18n="trophies.podium_finishes">Podium Finishes</span></h3>
 <div class="trophy-grid mb-5" id="podium-grid"></div>
 
-<h3 class="mb-3"><i class="fa-solid fa-stopwatch me-2"></i>Speed Records</h3>
+<h3 class="mb-3"><i class="fa-solid fa-stopwatch me-2" aria-hidden="true"></i><span data-i18n="trophies.speed_records">Speed Records</span></h3>
 <div class="trophy-grid mb-5" id="speed-grid"></div>
 
-<h3 class="mb-3"><i class="fa-solid fa-star me-2"></i>Special Achievements</h3>
+<h3 class="mb-3"><i class="fa-solid fa-star me-2" aria-hidden="true"></i><span data-i18n="trophies.special_achievements">Special Achievements</span></h3>
 <div class="trophy-grid" id="special-grid"></div>
 {{end}}
 

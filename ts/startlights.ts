@@ -53,28 +53,30 @@ function showStatusBar(text: string): void {
 const engine = new StartLightsEngine({ setLightState, showMessage, showStatusBar });
 
 // Export for use in controller.ts
-(window as any).triggerStartLights = function (): void {
-    fetch('/api/flags', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'flag', flag: 'startlights', state: 'sequence' })
-    });
+async function postStartLightsFlag(state: string): Promise<void> {
+    try {
+        const res = await fetch('/api/flags', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ type: 'flag', flag: 'startlights', state })
+        });
+        if (!res.ok) throw new Error('Start lights request failed');
+    } catch {
+        showStatusBar('START LIGHTS • CONNECTION ERROR');
+        setTimeout(() => showStatusBar('START LIGHTS • READY'), 3000);
+    }
+}
+
+(window as any).triggerStartLights = function (): Promise<void> {
+    return postStartLightsFlag('sequence');
 };
 
-(window as any).abortStartLights = function (): void {
-    fetch('/api/flags', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'flag', flag: 'startlights', state: 'abort' })
-    });
+(window as any).abortStartLights = function (): Promise<void> {
+    return postStartLightsFlag('abort');
 };
 
-(window as any).resetStartLights = function (): void {
-    fetch('/api/flags', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'flag', flag: 'startlights', state: 'reset' })
-    });
+(window as any).resetStartLights = function (): Promise<void> {
+    return postStartLightsFlag('reset');
 };
 
 // Initialize if on the start lights page

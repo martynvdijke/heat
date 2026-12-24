@@ -24,6 +24,8 @@ class _SnapshotScreenState extends ConsumerState<SnapshotScreen> {
   String? _msg;
   bool _msgIsError = false;
   RoundSnapshot? _result;
+  bool _seasonsLoading = true;
+  String? _seasonsError;
 
   @override
   void initState() {
@@ -32,18 +34,54 @@ class _SnapshotScreenState extends ConsumerState<SnapshotScreen> {
   }
 
   Future<void> _loadSeasons() async {
+    setState(() {
+      _seasonsLoading = true;
+      _seasonsError = null;
+    });
     try {
       final s = await ref.read(apiClientProvider).fetchSeasons();
+      if (!mounted) return;
       setState(() => _seasons = s);
-    } catch (_) {}
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _seasonsError = '$e');
+    } finally {
+      if (mounted) setState(() => _seasonsLoading = false);
+    }
   }
 
-  Future<void> _pick() async {
+  Future<void> _pick(ImageSource source) async {
     final picker = ImagePicker();
-    final f = await picker.pickImage(source: ImageSource.camera, maxWidth: 2048, maxHeight: 2048, imageQuality: 85);
-    if (f == null) return;
+    final f = await picker.pickImage(source: source, maxWidth: 2048, maxHeight: 2048, imageQuality: 85);
+    if (f == null || !mounted) return;
     final bytes = await f.readAsBytes();
+    if (!mounted) return;
     setState(() { _photo = f; _preview = bytes; });
+  }
+
+  void _removePhoto() {
+    setState(() {
+      _photo = null;
+      _preview = null;
+    });
+  }
+
+  Widget _stateBox({
+    Key? key,
+    required Color color,
+    required Color border,
+    required Widget child,
+  }) {
+    return Container(
+      key: key,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: border),
+      ),
+      child: child,
+    );
   }
 
   Future<void> _submit() async {
@@ -60,11 +98,12 @@ class _SnapshotScreenState extends ConsumerState<SnapshotScreen> {
       final created = await api.createRoundSnapshot(raceName: _raceNameCtrl.text.trim(), seasonId: _seasonId!);
       final id = (created['id'] as num).toInt();
       final snap = await api.fetchRoundSnapshot(id);
+      if (!mounted) return;
       setState(() { _result = snap; _msg = uploadedUrl != null ? 'Uploaded: $uploadedUrl' : 'Snapshot #${snap.round} created'; _msgIsError = false; });
     } catch (e) {
-      setState(() { _msg = 'Failed: $e'; _msgIsError = true; });
+      if (mounted) setState(() { _msg = 'Failed: $e'; _msgIsError = true; });
     } finally {
-      setState(() => _busy = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -101,28 +140,97 @@ class _SnapshotScreenState extends ConsumerState<SnapshotScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const Text('DETAILS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: AppTheme.textDim)),
               const SizedBox(height: 10),
-              DropdownButtonFormField<int>(
-                decoration: const InputDecoration(labelText: 'SEASON (REQUIRED)', border: OutlineInputBorder()),
-                dropdownColor: AppTheme.surface2,
-                style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary),
-                items: seasons.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name))).toList(),
-                onChanged: (v) => setState(() => _seasonId = v),
-                initialValue: _seasonId,
-              ),
+              if (_seasonsLoading)
+                _stateBox(
+                  key: const Key('snapshotSeasonsLoading'),
+                  color: AppTheme.surface,
+                  border: AppTheme.borderCol,
+                  child: const Row(children: [
+                    SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.textDim)),
+                    SizedBox(width: 10),
+                    Text('Loading seasons…', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                  ]),
+                )
+              else if (_seasonsError != null)
+                _stateBox(
+                  key: const Key('snapshotSeasonsError'),
+                  color: AppTheme.stateDnf.withValues(alpha: 0.10),
+                  border: AppTheme.stateDnf.withValues(alpha: 0.22),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      const Icon(Icons.error_outline, size: 14, color: AppTheme.stateDnf),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('Could not load seasons: $_seasonsError', style: const TextStyle(fontSize: 12, color: AppTheme.stateDnf))),
+                    ]),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        key: const Key('retrySnapshotSeasons'),
+                        onPressed: _loadSeasons,
+                        icon: const Icon(Icons.refresh, size: 16),
+                        label: const Text('Retry'),
+                      ),
+                    ),
+                  ]),
+                )
+              else if (seasons.isEmpty)
+                _stateBox(
+                  key: const Key('snapshotNoSeasons'),
+                  color: AppTheme.surface,
+                  border: AppTheme.borderCol,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Row(children: [
+                      Icon(Icons.info_outline, size: 14, color: AppTheme.textDim),
+                      SizedBox(width: 8),
+                      Expanded(child: Text('No active season. Create one on the web dashboard first.', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary))),
+                    ]),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: _loadSeasons,
+                        icon: const Icon(Icons.refresh, size: 16),
+                        label: const Text('Retry'),
+                      ),
+                    ),
+                  ]),
+                )
+              else
+                DropdownButtonFormField<int>(
+                  key: const Key('snapshotSeasonField'),
+                  decoration: const InputDecoration(labelText: 'SEASON (REQUIRED)', border: OutlineInputBorder()),
+                  dropdownColor: AppTheme.surface2,
+                  style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary),
+                  items: seasons.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name))).toList(),
+                  onChanged: (v) => setState(() => _seasonId = v),
+                  initialValue: _seasonId,
+                ),
               const SizedBox(height: 12),
               TextField(controller: _raceNameCtrl, style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary), decoration: const InputDecoration(labelText: 'RACE NAME', hintText: 'e.g. Monaco GP — Round 4', border: OutlineInputBorder())),
               const SizedBox(height: 12),
-              // Photo row
+              // Photo controls: camera or gallery. A chosen photo can be
+              // replaced or removed before submitting.
               Row(children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _pick,
+                    key: const Key('cameraButton'),
+                    onPressed: _busy ? null : () => _pick(ImageSource.camera),
                     icon: const Icon(Icons.camera_alt, size: 16),
-                    label: Text(_preview == null ? 'CAPTURE PHOTO' : 'RETAKE PHOTO'),
+                    label: Text(_preview == null ? 'CAMERA' : 'RETAKE'),
                   ),
                 ),
-                if (_preview != null) ...[
-                  const SizedBox(width: 10),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: const Key('galleryButton'),
+                    onPressed: _busy ? null : () => _pick(ImageSource.gallery),
+                    icon: const Icon(Icons.photo_library_outlined, size: 16),
+                    label: const Text('GALLERY'),
+                  ),
+                ),
+              ]),
+              if (_preview != null) ...[
+                const SizedBox(height: 10),
+                Row(children: [
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                     decoration: BoxDecoration(color: AppTheme.accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(99), border: Border.all(color: AppTheme.accent.withValues(alpha: 0.22))),
@@ -132,10 +240,15 @@ class _SnapshotScreenState extends ConsumerState<SnapshotScreen> {
                       Text('${(_preview!.length/1024).toStringAsFixed(0)} KB', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()], color: AppTheme.accent)),
                     ]),
                   ),
-                ],
-              ]),
-              if (_preview != null) ...[
-                const SizedBox(height: 12),
+                  const Spacer(),
+                  TextButton.icon(
+                    key: const Key('removePhoto'),
+                    onPressed: _busy ? null : _removePhoto,
+                    icon: const Icon(Icons.close, size: 16, color: AppTheme.stateDnf),
+                    label: const Text('REMOVE', style: TextStyle(color: AppTheme.stateDnf)),
+                  ),
+                ]),
+                const SizedBox(height: 8),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                   child: Container(
@@ -152,11 +265,11 @@ class _SnapshotScreenState extends ConsumerState<SnapshotScreen> {
               ],
               const SizedBox(height: 14),
               SizedBox(
-                height: 46,
+                height: 48,
                 child: ElevatedButton(
                   onPressed: _busy ? null : _submit,
                   child: _busy
-                      ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF0B0B0B)))
+                      ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onAccent))
                       : const Text('CREATE SNAPSHOT'),
                 ),
               ),
@@ -188,7 +301,7 @@ class _SnapshotScreenState extends ConsumerState<SnapshotScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(color: AppTheme.accent, borderRadius: BorderRadius.circular(6)),
-                    child: Text('ROUND ${_result!.round}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 0.8, color: Color(0xFF0B0B0B))),
+                    child: Text('ROUND ${_result!.round}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 0.8, color: AppTheme.onAccent)),
                   ),
                   const SizedBox(width: 10),
                   Expanded(child: Text(_result!.raceName, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.textPrimary))),

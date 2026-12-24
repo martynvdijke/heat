@@ -1,5 +1,5 @@
 import './theme';
-import './i18n';
+import i18n from './i18n';
 interface Achievement {
     id: string;
     name: string;
@@ -7,6 +7,28 @@ interface Achievement {
     icon: string;
     tier: string;
     req: number;
+}
+
+function escapeHtml(value: unknown): string {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+    }[m] as string));
+}
+
+function interpolate(text: string, params?: Record<string, string | number>): string {
+    if (!params) return text;
+    return text.replace(/\{(\w+)\}/g, (match, name: string) => (
+        Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match
+    ));
+}
+
+function tr(key: string, fallback: string, params?: Record<string, string | number>): string {
+    const value = i18n.t(key, params);
+    return value === key ? interpolate(fallback, params) : value;
 }
 
 const raceWinAchievements: Achievement[] = [
@@ -32,27 +54,82 @@ const speedAchievements: Achievement[] = [
     { id: 'fl10', name: 'Supersonic', desc: 'Set 10 fastest laps', icon: 'fa-meteor', tier: 'platinum', req: 10 }
 ];
 
+function clearStatus(): void {
+    const status = document.getElementById('trophies-status');
+    if (!status) return;
+    status.className = 'alert d-none';
+    status.innerHTML = '';
+}
+
+function showStatus(message: string, variant: 'danger' | 'info' | 'warning', retry?: () => void): void {
+    const status = document.getElementById('trophies-status');
+    if (!status) return;
+    status.className = `alert alert-${variant}`;
+    const retryLabel = escapeHtml(tr('common.retry', 'Retry'));
+    status.innerHTML = `
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <span><i class="fa-solid fa-triangle-exclamation me-2" aria-hidden="true"></i>${escapeHtml(message)}</span>
+            ${retry ? `<button type="button" class="btn btn-sm btn-outline-${variant === 'danger' ? 'danger' : 'secondary'}" id="trophies-retry-btn">${retryLabel}</button>` : ''}
+        </div>`;
+    if (retry) {
+        document.getElementById('trophies-retry-btn')?.addEventListener('click', () => {
+            clearStatus();
+            retry();
+        });
+    }
+}
+
+function setDriverSelectLoading(loading: boolean): void {
+    const select = document.getElementById('driver-select') as HTMLSelectElement | null;
+    if (!select) return;
+    select.disabled = loading;
+    if (loading) {
+        select.innerHTML = `<option value="">${escapeHtml(tr('trophies.loading_drivers', 'Loading drivers...'))}</option>`;
+    }
+}
+
 async function loadDrivers(): Promise<void> {
-    const res = await fetch('/api/racers');
-    const racers = await res.json();
+    const select = document.getElementById('driver-select') as HTMLSelectElement | null;
+    if (!select) return;
+    const previous = select.value;
+    setDriverSelectLoading(true);
+    clearStatus();
 
-    const select = document.getElementById('driver-select') as HTMLSelectElement;
-    racers.forEach((r: { id: number; name: string }) => {
-        const opt = document.createElement('option');
-        opt.value = String(r.id);
-        opt.textContent = r.name;
-        select.appendChild(opt);
-    });
+    try {
+        const res = await fetch('/api/racers');
+        if (!res.ok) throw new Error(`racers failed: ${res.status}`);
+        const racers = await res.json();
+        const list: Array<{ id: number; name: string }> = Array.isArray(racers) ? racers : [];
 
-    if (racers.length > 0) {
-        select.value = String(racers[0].id);
-        loadAchievements(racers[0].id);
+        select.innerHTML = `<option value="">${escapeHtml(tr('trophies.select_driver_placeholder', 'Select Driver'))}</option>`;
+        list.forEach((r) => {
+            const opt = document.createElement('option');
+            opt.value = String(r.id);
+            opt.textContent = r.name;
+            select.appendChild(opt);
+        });
+        select.disabled = false;
+
+        if (list.length === 0) {
+            showStatus(tr('trophies.no_drivers', 'No drivers yet.'), 'info');
+            return;
+        }
+
+        const initial = list.find(r => String(r.id) === previous) || list[0];
+        select.value = String(initial.id);
+        void loadAchievements(initial.id);
+    } catch (err) {
+        console.error('Failed to load drivers:', err);
+        select.disabled = true;
+        select.innerHTML = `<option value="">${escapeHtml(tr('trophies.select_driver_placeholder', 'Select Driver'))}</option>`;
+        showStatus(tr('trophies.load_drivers_error', 'Could not load drivers.'), 'danger', () => { void loadDrivers(); });
     }
 }
 
 async function loadAchievements(driverId: number): Promise<void> {
     try {
         const statsRes = await fetch(`/api/racer-stats?id=${driverId}`);
+        if (!statsRes.ok) throw new Error(`racer stats failed: ${statsRes.status}`);
         const statsData = await statsRes.json();
         const stats = statsData.stats || {};
 
@@ -77,10 +154,21 @@ async function loadAchievements(driverId: number): Promise<void> {
         renderTrophyGrid('podium-grid', podiumAchievements, podiums);
         renderTrophyGrid('speed-grid', speedAchievements, fastestLaps);
         renderSpecialAchievements(wins, podiums, fastestLaps);
-
+        clearStatus();
     } catch (err) {
         console.error('Failed to load achievements:', err);
+        showStatus(tr('trophies.load_error', 'Could not load achievements.'), 'danger', () => {
+            void loadAchievements(driverId);
+        });
     }
+}
+
+function achievementName(a: { id: string; name: string }): string {
+    return tr(`trophies.ach.${a.id}.name`, a.name);
+}
+
+function achievementDesc(a: { id: string; desc: string }): string {
+    return tr(`trophies.ach.${a.id}.desc`, a.desc);
 }
 
 function renderTrophyGrid(gridId: string, achievements: Achievement[], current: number): void {
@@ -92,16 +180,16 @@ function renderTrophyGrid(gridId: string, achievements: Achievement[], current: 
         return `
             <div class="trophy-card ${achieved ? '' : 'locked'}">
                 <div class="achievement-badge ${a.tier}">
-                    <i class="fa-solid ${a.icon}"></i>
+                    <i class="fa-solid ${a.icon}" aria-hidden="true"></i>
                 </div>
-                <h5 class="mb-1">${a.name}</h5>
-                <p class="small text-muted mb-2">${a.desc}</p>
+                <h5 class="mb-1">${escapeHtml(achievementName(a))}</h5>
+                <p class="small text-muted mb-2">${escapeHtml(achievementDesc(a))}</p>
                 ${!achieved ? `
                     <div class="progress-bar-mini">
                         <div class="progress-fill" style="width: ${progress}%"></div>
                     </div>
                     <small class="text-muted">${current}/${a.req}</small>
-                ` : '<i class="fa-solid fa-check-circle text-success"></i>'}
+                ` : '<i class="fa-solid fa-check-circle text-success" aria-hidden="true"></i>'}
             </div>
         `;
     }).join('');
@@ -116,22 +204,23 @@ function renderSpecialAchievements(wins: number, podiums: number, fastestLaps: n
         { id: 'points_leader', name: 'Points Leader', desc: 'Lead championship', icon: 'fa-chart-line', tier: 'silver', achieved: wins > 0 },
         { id: 'most_laps', name: 'Most Laps Led', desc: 'Lead 50 laps', icon: 'fa-road', tier: 'silver', achieved: fastestLaps >= 3 }
     ];
+    void podiums;
 
     document.getElementById('special-grid')!.innerHTML = special.map(a => `
         <div class="trophy-card ${a.achieved ? '' : 'locked'}">
             <div class="achievement-badge ${a.tier}">
-                <i class="fa-solid ${a.icon}"></i>
+                <i class="fa-solid ${a.icon}" aria-hidden="true"></i>
             </div>
-            <h5 class="mb-1">${a.name}</h5>
-            <p class="small text-muted">${a.desc}</p>
-            ${a.achieved ? '<i class="fa-solid fa-check-circle text-success"></i>' : ''}
+            <h5 class="mb-1">${escapeHtml(achievementName(a))}</h5>
+            <p class="small text-muted">${escapeHtml(achievementDesc(a))}</p>
+            ${a.achieved ? '<i class="fa-solid fa-check-circle text-success" aria-hidden="true"></i>' : ''}
         </div>
     `).join('');
 }
 
 document.getElementById('driver-select')!.addEventListener('change', (e: Event) => {
     const target = e.target as HTMLSelectElement;
-    if (target.value) loadAchievements(parseInt(target.value));
+    if (target.value) void loadAchievements(parseInt(target.value, 10));
 });
 
-loadDrivers();
+void loadDrivers();

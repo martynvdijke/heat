@@ -486,6 +486,22 @@ class ApiClient {
     );
   }
 
+  /// Broadcasts a race-control flag (green, yellow, red, safety, chequered,
+  /// blue, blackwhite, clear) to every connected client.
+  Future<void> postFlag(String flag) async {
+    final res = await dio.post(
+      '$_base/api/flags',
+      data: {'type': 'flag', 'flag': flag},
+      options: Options(
+        headers: _authHeaders(mutating: true),
+        validateStatus: (_) => true,
+      ),
+    );
+    if (res.statusCode != 200) {
+      throw Exception(_errorMessage(res, 'Could not send flag'));
+    }
+  }
+
   // Account self-service
 
   /// Downloads the racer identity export as pretty-printed JSON. Exports never

@@ -6,28 +6,152 @@
     <link rel="manifest" href="/static/manifest.json">
     <meta name="theme-color" content="#d40000">
     <title>My Profile - HEAT Racing</title>
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem('theme');
+                if (t !== 'light' && t !== 'dark') {
+                    t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                }
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) { /* storage unavailable */ }
+        })();
+    </script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css">
     <style>
-        :root { --heat-red: #d40000; --heat-dark: #111; }
-        body { background: #f4f7f6; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-        .profile-card { background: white; border-radius: 16px; box-shadow: 0 8px 32px rgba(0,0,0,0.1); overflow: hidden; }
-        .driver-header { background: linear-gradient(135deg, var(--heat-dark), #333); color: white; padding: 1.5rem; display: flex; align-items: center; gap: 1rem; }
-        .driver-header img { width: 72px; height: 72px; border-radius: 50%; border: 4px solid var(--heat-red); object-fit: cover; }
-        .stat-value.gold { color: #d4a017; } .stat-value.silver { color: #8a8a8a; } .stat-value.bronze { color: #cd7f32; }
-        .section-title { color: #666; font-weight: 700; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.05em; }
-        .version-footer { text-align: center; padding: 1rem; color: #999; font-size: 0.75rem; }
+        :root {
+            --primary: #d40000;
+            --background: #fdfaf5;
+            --surface: #ffffff;
+            --text-main: #242424;
+            --text-muted: #555555;
+            --border-color: #000000;
+            --card-shadow: rgba(0, 0, 0, 0.1);
+            --heat-red: #d40000;
+            --heat-dark: #111111;
+            --divider: #e5e1db;
+            --track-bg: #eeeeee;
+            --gold: #9a6b00;
+            --silver: #6e6e6e;
+            --bronze: #8b5a2b;
+        }
+        [data-theme="dark"] {
+            --background: #0f0f0f;
+            --surface: #1a1a1a;
+            --text-main: #f0f0f0;
+            --text-muted: #a0a0a0;
+            --border-color: #333333;
+            --card-shadow: rgba(0, 0, 0, 0.5);
+            --divider: #2e2e2e;
+            --track-bg: #2a2a2a;
+            --gold: #e6b422;
+            --silver: #bdbdbd;
+            --bronze: #d08a4a;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding-top: 64px;
+            background: var(--background);
+            color: var(--text-main);
+            font-family: 'Montserrat', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            min-height: 100vh;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .profile-card {
+            background: var(--surface);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            box-shadow: 0 10px 28px var(--card-shadow);
+            overflow: hidden;
+        }
+        .driver-header {
+            background: linear-gradient(135deg, var(--heat-dark), #333);
+            color: white;
+            padding: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .driver-header img {
+            width: 72px;
+            height: 72px;
+            border-radius: 50%;
+            border: 4px solid var(--heat-red);
+            object-fit: cover;
+        }
+        .stat-value.gold { color: var(--gold); }
+        .stat-value.silver { color: var(--silver); }
+        .stat-value.bronze { color: var(--bronze); }
+        .section-title {
+            color: var(--text-muted);
+            font-weight: 700;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+            letter-spacing: 0.05em;
+        }
+        .version-footer { text-align: center; padding: 1rem; color: var(--text-muted); font-size: 0.75rem; }
         .colored-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; }
+        .text-muted { color: var(--text-muted) !important; }
+        .profile-card .border-bottom { border-color: var(--divider) !important; }
+        .btn-outline-light { color: var(--text-main); border-color: var(--border-color); background: transparent; }
+        .btn-outline-light:hover { background: var(--text-main); color: var(--surface); }
+        .btn-danger { background: var(--primary); border-color: var(--primary); }
+        .btn-danger:hover, .btn-danger:focus { background: #a80000; border-color: #a80000; }
+        .visually-hidden {
+            position: absolute !important; width: 1px !important; height: 1px !important;
+            padding: 0 !important; margin: -1px !important; overflow: hidden !important;
+            clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important;
+        }
+        .skip-link {
+            position: absolute; left: 50%; top: -60px; transform: translateX(-50%);
+            background: var(--primary); color: #fff; padding: 8px 16px;
+            border-radius: 0 0 8px 8px; z-index: 2000; text-decoration: none;
+            font-weight: 700; transition: top 0.2s;
+        }
+        .skip-link:focus { top: 0; }
+        .util-bar {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+            display: flex; justify-content: space-between; align-items: center; gap: 12px;
+            padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border-color);
+        }
+        .util-link {
+            display: inline-flex; align-items: center; gap: 8px; min-height: 44px;
+            padding: 6px 12px; border-radius: 8px; color: var(--text-main);
+            text-decoration: none; font-weight: 600;
+        }
+        .util-link:hover { color: var(--primary); }
+        .theme-toggle {
+            display: inline-flex; align-items: center; justify-content: center;
+            min-width: 44px; min-height: 44px; background: var(--background);
+            border: 1px solid var(--border-color); color: var(--text-main);
+            border-radius: 8px; cursor: pointer; font-size: 1rem;
+        }
+        .theme-toggle:hover { border-color: var(--primary); color: var(--primary); }
+        :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
     </style>
 </head>
 <body>
-    <div class="container py-4">
-        <div id="me-content">
-            <div class="text-center py-5"><div class="spinner-border text-danger" role="status"></div></div>
-        </div>
+    <a href="#main-content" class="skip-link" aria-label="Skip to main content">Skip to content</a>
+    <div class="util-bar">
+        <a href="/" class="util-link"><i class="fa-solid fa-house" aria-hidden="true"></i> Home</a>
+        <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Toggle theme" title="Toggle theme">
+            <i class="fa-solid fa-moon" aria-hidden="true"></i>
+        </button>
     </div>
+    <main id="main-content" class="container py-4">
+        <div id="me-content">
+            <div class="text-center py-5" role="status" aria-live="polite">
+                <div class="spinner-border text-danger" aria-label="Loading"></div>
+                <p class="text-muted mt-3 mb-0">Loading your profile...</p>
+            </div>
+        </div>
+    </main>
     <script src="/static/js/me.js"></script>
 </body>
 </html>

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../providers/session_providers.dart';
 import '../providers/push_providers.dart';
+import '../providers/ws_providers.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_version_label.dart';
 
@@ -21,22 +22,50 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _busy = false;
-  bool? _notificationsEnabled;
+  bool _pushLoading = true;
+  bool _pushAvailable = false;
+  bool _pushEnabled = false;
   bool _pushBusy = false;
+  String? _pushReason;
 
   @override
   void initState() {
     super.initState();
-    _loadNotificationChoice();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadPush());
   }
 
-  Future<void> _loadNotificationChoice() async {
-    final choice = await ref.read(pushServiceProvider).storedChoice();
-    if (!mounted) return;
-    setState(() => _notificationsEnabled = choice ?? false);
+  Future<void> _loadPush() async {
+    final service = ref.read(pushServiceProvider);
+    try {
+      final available = await service.available();
+      if (!mounted) return;
+      if (!available) {
+        setState(() {
+          _pushLoading = false;
+          _pushAvailable = false;
+          _pushReason = 'Push notifications are not available on this server.';
+        });
+        return;
+      }
+      final enabled = await service.isEnabled();
+      if (!mounted) return;
+      setState(() {
+        _pushLoading = false;
+        _pushAvailable = true;
+        _pushEnabled = enabled;
+        _pushReason = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _pushLoading = false;
+        _pushAvailable = false;
+        _pushReason = 'Push notifications are not available right now.';
+      });
+    }
   }
 
-  Future<void> _toggleNotifications(bool value) async {
+  Future<void> _togglePush(bool value) async {
     if (_pushBusy) return;
     setState(() => _pushBusy = true);
     final service = ref.read(pushServiceProvider);
@@ -44,17 +73,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (value) {
         final ok = await service.enable();
         if (!mounted) return;
-        setState(() => _notificationsEnabled = ok);
-        if (!ok) _snack('Notifications could not be enabled on this device');
+        setState(() => _pushEnabled = ok);
+        if (!ok) _snack('Could not turn on notifications on this device.');
       } else {
         await service.disable();
-        if (mounted) setState(() => _notificationsEnabled = false);
+        if (!mounted) return;
+        setState(() => _pushEnabled = false);
       }
     } catch (e) {
       if (mounted) _snack('Notification setting failed: $e');
     } finally {
       if (mounted) setState(() => _pushBusy = false);
     }
+  }
+
+  void _clearLiveState() {
+    ref.read(wsConnectionProvider).disconnect();
+    ref.read(liveProvider.notifier).reset();
   }
 
   String get _base {
@@ -126,6 +161,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     try {
       await ref.read(apiClientProvider).deleteMe(confirmed);
       await ref.read(sessionStoreProvider).clearAuth();
+      _clearLiveState();
       if (!mounted) return;
       Navigator.pushNamedAndRemoveUntil(context, '/onboarding', (_) => false);
     } catch (e) {
@@ -146,6 +182,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     try {
       await ref.read(apiClientProvider).deleteAccount(confirmed);
       await ref.read(sessionStoreProvider).clearAuth();
+      _clearLiveState();
       if (!mounted) return;
       Navigator.pushNamedAndRemoveUntil(context, '/onboarding', (_) => false);
     } catch (e) {
@@ -191,12 +228,42 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _signOut() async {
-    // Unregister this device before the credentials that authorise the call
-    // are cleared.
-    await ref.read(pushServiceProvider).unregisterForSignOut();
-    await ref.read(apiClientProvider).logout();
-    if (!mounted) return;
-    Navigator.pushNamedAndRemoveUntil(context, '/onboarding', (_) => false);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surface2,
+        title: const Text('Sign out?'),
+        content: const Text(
+          'You will need to sign in again on this device.',
+          style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+            key: const Key('confirmSignOutButton'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Sign out', style: TextStyle(fontWeight: FontWeight.w800)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      // Unregister this device before the credentials that authorise the call
+      // are cleared, without recording an opt-out so the next sign-in can
+      // enable notifications again.
+      try {
+        await ref.read(pushServiceProvider).unregisterForSignOut();
+      } catch (_) {}
+      await ref.read(apiClientProvider).logout();
+      _clearLiveState();
+      if (mounted) {
+        Navigator.pushNamedAndRemoveUntil(context, '/onboarding', (_) => false);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   void _snack(String message) {
@@ -222,6 +289,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _ValueRow(label: 'URL', value: store.baseUrl ?? _base),
                 _ValueRow(label: 'Signed in as', value: store.isRaceDirector ? 'Race director' : (store.isPlayer ? (store.playerRacerName ?? 'Racer') : 'Not signed in')),
               ],
+            ),
+            const SizedBox(height: 14),
+            _Section(
+              title: 'NOTIFICATIONS',
+              children: [_notificationsRow()],
             ),
             const SizedBox(height: 14),
             _Section(
@@ -272,32 +344,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            _Section(
-              title: 'NOTIFICATIONS',
-              children: [
-                Material(
-                  color: Colors.transparent,
-                  child: SwitchListTile(
-                    key: const Key('notificationsSwitch'),
-                    value: _notificationsEnabled ?? false,
-                    onChanged: (_notificationsEnabled == null || _pushBusy || _busy)
-                        ? null
-                        : _toggleNotifications,
-                    activeThumbColor: AppTheme.accent,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-                    title: const Text(
-                      'Push notifications',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
-                    ),
-                    subtitle: const Text(
-                      'Race alerts on this device',
-                      style: TextStyle(fontSize: 11, color: AppTheme.textDim),
-                    ),
-                  ),
-                ),
-              ],
-            ),
             const SizedBox(height: 20),
             OutlinedButton.icon(
               key: const Key('signOutButton'),
@@ -311,6 +357,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
   }
+
+  Widget _notificationsRow() {
+    if (_pushLoading) {
+      return const _ValueRow(label: 'Race notifications', value: 'Checking…');
+    }
+    final canToggle = _pushAvailable && !_pushBusy;
+    return SwitchListTile(
+      key: const Key('notificationsToggle'),
+      value: _pushAvailable ? _pushEnabled : false,
+      onChanged: canToggle ? _togglePush : null,
+      activeThumbColor: AppTheme.onAccent,
+      activeTrackColor: AppTheme.accent,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+      title: const Text(
+        'Race notifications',
+        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+      ),
+      subtitle: Text(
+        _pushAvailable
+            ? (_pushEnabled ? 'On — results and podium alerts.' : 'Off — turn on for results and podium alerts.')
+            : (_pushReason ?? 'Push notifications are not available on this server.'),
+        style: const TextStyle(fontSize: 11, color: AppTheme.textDim, height: 1.35),
+      ),
+    );
+  }
 }
 
 class _Section extends StatelessWidget {
@@ -320,12 +391,13 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.surface2,
+    return Material(
+      color: AppTheme.surface2,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        border: Border.all(color: AppTheme.borderCol),
+        side: const BorderSide(color: AppTheme.borderCol),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -372,15 +444,18 @@ class _LinkRow extends StatelessWidget {
     final color = destructive ? AppTheme.accent2 : AppTheme.textPrimary;
     return InkWell(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: destructive ? AppTheme.accent2 : AppTheme.textDim),
-            const SizedBox(width: 12),
-            Expanded(child: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color))),
-            if (onTap != null) const Icon(Icons.chevron_right, size: 18, color: AppTheme.textDim),
-          ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: destructive ? AppTheme.accent2 : AppTheme.textDim),
+              const SizedBox(width: 12),
+              Expanded(child: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color))),
+              if (onTap != null) const Icon(Icons.chevron_right, size: 18, color: AppTheme.textDim),
+            ],
+          ),
         ),
       ),
     );

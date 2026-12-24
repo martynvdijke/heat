@@ -1,25 +1,14 @@
 {{define "sharedNav"}}
-<ul class="mb-0 d-flex flex-wrap gap-3 list-unstyled justify-content-center">
-    <li><a href="/" class="text-uppercase{{if eq .ActiveNav "home"}} active{{end}}"><i class="fa-solid fa-house me-2" aria-hidden="true"></i><span data-i18n="nav.home">Home</span></a></li>
-    <li><a href="/#leaderboard-table" class="text-uppercase{{if eq .ActiveNav "standings"}} active{{end}}"><i class="fa-solid fa-trophy me-2" aria-hidden="true"></i><span data-i18n="nav.standings">Standings</span></a></li>
-    <li><a href="/seasons.html" class="text-uppercase{{if eq .ActiveNav "seasons"}} active{{end}}"><i class="fa-solid fa-calendar-days me-2" aria-hidden="true"></i><span data-i18n="nav.seasons">Seasons</span></a></li>
-    <li><a href="/stats.html" class="text-uppercase{{if eq .ActiveNav "stats"}} active{{end}}"><i class="fa-solid fa-chart-line me-2" aria-hidden="true"></i><span data-i18n="nav.stats">Stats</span></a></li>
-    <li><a href="/trophies.html" class="text-uppercase{{if eq .ActiveNav "trophies"}} active{{end}}"><i class="fa-solid fa-trophy me-2" aria-hidden="true"></i><span data-i18n="nav.trophies">Trophies</span></a></li>
-    <li><a href="/library.html" class="text-uppercase{{if eq .ActiveNav "library"}} active{{end}}"><i class="fa-solid fa-folder-open me-2" aria-hidden="true"></i><span data-i18n="nav.library">Library</span></a></li>
-    <li><a href="/controller.html" class="text-uppercase{{if eq .ActiveNav "controller"}} active{{end}}"><i class="fa-solid fa-mobile-screen me-2" aria-hidden="true"></i><span data-i18n="nav.controller">Controller</span></a></li>
-    <li><a href="/login.html" class="text-uppercase{{if eq .ActiveNav "admin"}} active{{end}}"><i class="fa-solid fa-lock me-2" aria-hidden="true"></i><span data-i18n="nav.admin">Admin</span></a></li>
+<ul class="nav-list mb-0 d-flex flex-wrap gap-3 list-unstyled justify-content-center">
+    <li><a href="/" class="text-uppercase{{if eq .ActiveNav "home"}} active" aria-current="page{{end}}"><i class="fa-solid fa-house me-2" aria-hidden="true"></i><span data-i18n="nav.home">Home</span></a></li>
+    <li><a href="/#leaderboard-table" class="text-uppercase{{if eq .ActiveNav "standings"}} active" aria-current="page{{end}}"><i class="fa-solid fa-trophy me-2" aria-hidden="true"></i><span data-i18n="nav.standings">Standings</span></a></li>
+    <li><a href="/seasons.html" class="text-uppercase{{if eq .ActiveNav "seasons"}} active" aria-current="page{{end}}"><i class="fa-solid fa-calendar-days me-2" aria-hidden="true"></i><span data-i18n="nav.seasons">Seasons</span></a></li>
+    <li><a href="/stats.html" class="text-uppercase{{if eq .ActiveNav "stats"}} active" aria-current="page{{end}}"><i class="fa-solid fa-chart-line me-2" aria-hidden="true"></i><span data-i18n="nav.stats">Stats</span></a></li>
+    <li><a href="/history.html" class="text-uppercase{{if eq .ActiveNav "history"}} active" aria-current="page{{end}}"><i class="fa-solid fa-clock-rotate-left me-2" aria-hidden="true"></i><span data-i18n="nav.history">History</span></a></li>
+    <li><a href="/trophies.html" class="text-uppercase{{if eq .ActiveNav "trophies"}} active" aria-current="page{{end}}"><i class="fa-solid fa-trophy me-2" aria-hidden="true"></i><span data-i18n="nav.trophies">Trophies</span></a></li>
+    <li><a href="/library.html" class="text-uppercase{{if eq .ActiveNav "library"}} active" aria-current="page{{end}}"><i class="fa-solid fa-folder-open me-2" aria-hidden="true"></i><span data-i18n="nav.library">Library</span></a></li>
+    <li><a href="/controller.html" class="text-uppercase{{if eq .ActiveNav "controller"}} active" aria-current="page{{end}}"><i class="fa-solid fa-mobile-screen me-2" aria-hidden="true"></i><span data-i18n="nav.controller">Controller</span></a></li>
+    <li><a href="/login.html" class="text-uppercase{{if eq .ActiveNav "admin"}} active" aria-current="page{{end}}"><i class="fa-solid fa-lock me-2" aria-hidden="true"></i><span data-i18n="nav.admin">Admin</span></a></li>
     <li><a href="/docs" class="text-uppercase" target="_blank" rel="noopener"><i class="fa-solid fa-book me-2" aria-hidden="true"></i><span data-i18n="nav.api_docs">API Docs</span></a></li>
 </ul>
-<button id="theme-toggle" class="theme-toggle" aria-label="Toggle Theme" data-i18n-title="settings.theme">
-    <i class="fa-solid fa-moon" aria-hidden="true"></i>
-</button>
-<div class="dropdown d-inline-block">
-    <button class="btn btn-sm btn-outline-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Language" data-i18n-title="settings.language" style="font-size:0.75rem;padding:0.2rem 0.5rem">
-        <i class="fa-solid fa-language" aria-hidden="true"></i>
-    </button>
-    <ul class="dropdown-menu dropdown-menu-end" style="min-width:auto;font-size:0.85rem">
-        <li><a class="dropdown-item" href="#" onclick="i18n.switchLang('en');return false" data-i18n="language.en">English</a></li>
-        <li><a class="dropdown-item" href="#" onclick="i18n.switchLang('nl');return false" data-i18n="language.nl">Nederlands</a></li>
-    </ul>
-</div>
 {{end}}

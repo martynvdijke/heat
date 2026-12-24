@@ -46,11 +46,19 @@ function content(): HTMLElement {
     return document.getElementById('me-content')!;
 }
 
+function showLoading(): void {
+    content().innerHTML = `
+        <div class="text-center py-5" role="status" aria-live="polite">
+            <div class="spinner-border text-danger" aria-label="Loading"></div>
+            <p class="text-muted mt-3 mb-0">Loading your profile...</p>
+        </div>`;
+}
+
 async function init(): Promise<void> {
     try {
         const res = await fetch('/api/me');
         if (res.status === 401) { renderLogin(); return; }
-        if (!res.ok) throw new Error('failed');
+        if (!res.ok) throw new Error(`Failed to load profile (${res.status})`);
         const data: MeResponse = await res.json();
         meRacer = data.racer;
         meSeasonID = data.season?.id || 0;
@@ -59,8 +67,25 @@ async function init(): Promise<void> {
         void loadUpgrades();
         void loadHeadToHeadOptions();
     } catch {
-        renderLogin();
+        renderLoadError();
     }
+}
+
+function renderLoadError(): void {
+    content().innerHTML = `
+        <div class="profile-card mx-auto text-center" style="max-width:440px">
+            <div class="p-4">
+                <i class="fa-solid fa-triangle-exclamation fa-2x text-danger mb-3" aria-hidden="true"></i>
+                <h4 class="h5">Could not load your profile</h4>
+                <p class="text-muted">The server is not responding right now. Check your connection and try again.</p>
+                <button type="button" class="btn btn-danger" id="me-retry-btn">Retry</button>
+            </div>
+            <div class="version-footer">HEAT Racing Companion &mdash; {{VERSION}}</div>
+        </div>`;
+    document.getElementById('me-retry-btn')?.addEventListener('click', () => {
+        showLoading();
+        void init();
+    }, { once: true });
 }
 
 function renderLogin(): void {
@@ -70,22 +95,34 @@ function renderLogin(): void {
             <div class="p-4">
                 <p class="text-muted">Enter your email and we'll send you a one-time sign-in link.</p>
                 <form id="link-form">
-                    <input type="email" class="form-control mb-3" id="link-email" placeholder="you@example.com" required>
+                    <label class="form-label visually-hidden" for="link-email">Email address</label>
+                    <input type="email" class="form-control mb-3" id="link-email" placeholder="you@example.com" autocomplete="email" required>
                     <button class="btn btn-danger w-100" type="submit">Email me a link</button>
                 </form>
-                <div id="link-msg" class="mt-3"></div>
+                <div id="link-msg" class="mt-3" aria-live="polite"></div>
             </div>
             <div class="version-footer">HEAT Racing Companion &mdash; {{VERSION}}</div>
         </div>`;
-    document.getElementById('link-form')!.addEventListener('submit', async (e) => {
+    const form = document.getElementById('link-form') as HTMLFormElement;
+    form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const submitBtn = form.querySelector('button[type="submit"]') as HTMLButtonElement | null;
+        if (submitBtn?.disabled) return;
         const email = (document.getElementById('link-email') as HTMLInputElement).value;
-        await fetch('/api/me/request-link', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email }),
-        });
-        document.getElementById('link-msg')!.innerHTML =
-            '<div class="alert alert-success mb-0">If that email is on file, a sign-in link is on its way.</div>';
+        const msg = document.getElementById('link-msg')!;
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+            const res = await fetch('/api/me/request-link', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email }),
+            });
+            if (!res.ok) throw new Error('Request failed');
+            msg.innerHTML = '<div class="alert alert-success mb-0">If that email is on file, a sign-in link is on its way.</div>';
+        } catch {
+            msg.innerHTML = '<div class="alert alert-danger mb-0">Could not send the link right now. Please try again.</div>';
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
+        }
     });
 }
 
@@ -127,13 +164,13 @@ function renderDashboard(data: MeResponse): void {
                     <h4 class="mb-0">${escapeHtml(r.name)}</h4>
                     <small class="opacity-75"><span class="colored-dot me-1" style="background:${escapeHtml(color)}"></span>${escapeHtml(r.car_name || 'No car')}</small>
                 </div>
-                <button class="btn btn-outline-light btn-sm" id="logout-btn"><i class="fa-solid fa-right-from-bracket"></i> Sign out</button>
+                <button class="btn btn-outline-light btn-sm" id="logout-btn"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Sign out</button>
             </div>
         </div>
         <div class="row g-3">
             <div class="col-md-6">
                 <div class="profile-card p-3">
-                    <div class="section-title mb-2"><i class="fa-solid fa-trophy text-danger me-1"></i>Career</div>
+                    <div class="section-title mb-2"><i class="fa-solid fa-trophy text-danger me-1" aria-hidden="true"></i>Career</div>
                     ${statRow('Races', s.races)}
                     ${statRow('Wins', s.wins, 'gold')}
                     ${statRow('Gold / Silver / Bronze', `${s.gold} / ${s.silver} / ${s.bronze}`)}
@@ -144,41 +181,47 @@ function renderDashboard(data: MeResponse): void {
             </div>
             <div class="col-md-6">
                 <div class="profile-card p-3 mb-3">
-                    <div class="section-title mb-2"><i class="fa-solid fa-flag-checkered text-danger me-1"></i>Season</div>
+                    <div class="section-title mb-2"><i class="fa-solid fa-flag-checkered text-danger me-1" aria-hidden="true"></i>Season</div>
                     ${seasonHTML}
                 </div>
                 <div class="profile-card p-3">
-                    <div class="section-title mb-2"><i class="fa-solid fa-clock-rotate-left text-danger me-1"></i>Recent form</div>
+                    <div class="section-title mb-2"><i class="fa-solid fa-clock-rotate-left text-danger me-1" aria-hidden="true"></i>Recent form</div>
                     ${recentHTML}
                 </div>
             </div>
             <div class="col-md-6">
                 <div class="profile-card p-3">
-                    <div class="section-title mb-2"><i class="fa-solid fa-chart-line text-danger me-1"></i>Points progression</div>
-                    <div id="progression"><span class="text-muted">Loading…</span></div>
+                    <div class="section-title mb-2"><i class="fa-solid fa-chart-line text-danger me-1" aria-hidden="true"></i>Points progression</div>
+                    <div id="progression" aria-live="polite"><span class="text-muted">Loading…</span></div>
                 </div>
             </div>
             <div class="col-md-6">
                 <div class="profile-card p-3">
-                    <div class="section-title mb-2"><i class="fa-solid fa-people-arrows text-danger me-1"></i>Head to head</div>
+                    <div class="section-title mb-2"><i class="fa-solid fa-people-arrows text-danger me-1" aria-hidden="true"></i>Head to head</div>
+                    <label class="visually-hidden" for="h2h-opponent">Opponent</label>
                     <select class="form-select form-select-sm mb-2" id="h2h-opponent"><option value="">Choose an opponent…</option></select>
-                    <div id="h2h-result"><span class="text-muted">Pick someone to compare.</span></div>
+                    <div id="h2h-result" aria-live="polite"><span class="text-muted">Pick someone to compare.</span></div>
                 </div>
             </div>
             <div class="col-12">
                 <div class="profile-card p-3">
-                    <div class="section-title mb-2"><i class="fa-solid fa-wrench text-danger me-1"></i>My upgrades</div>
+                    <div class="section-title mb-2"><i class="fa-solid fa-wrench text-danger me-1" aria-hidden="true"></i>My upgrades</div>
                     <div class="row g-3">
-                        <div class="col-md-7"><h6 class="text-muted">Owned</h6><div id="owned-upgrades"><span class="text-muted">Loading…</span></div></div>
-                        <div class="col-md-5"><h6 class="text-muted">Available to buy</h6><div id="available-upgrades"><span class="text-muted">Loading…</span></div></div>
+                        <div class="col-md-7"><h6 class="text-muted">Owned</h6><div id="owned-upgrades" aria-live="polite"><span class="text-muted">Loading…</span></div></div>
+                        <div class="col-md-5"><h6 class="text-muted">Available to buy</h6><div id="available-upgrades" aria-live="polite"><span class="text-muted">Loading…</span></div></div>
                     </div>
                 </div>
             </div>
         </div>
         <div class="version-footer">HEAT Racing Companion &mdash; {{VERSION}}</div>`;
 
-    document.getElementById('logout-btn')!.addEventListener('click', async () => {
-        await fetch('/api/me/logout', { method: 'POST' });
+    document.getElementById('logout-btn')!.addEventListener('click', async (e) => {
+        const btn = e.currentTarget as HTMLButtonElement;
+        if (btn.disabled) return;
+        btn.disabled = true;
+        try {
+            await fetch('/api/me/logout', { method: 'POST' });
+        } catch { /* sign out locally anyway */ }
         window.location.href = '/me.html';
     });
 }
@@ -188,13 +231,14 @@ async function loadProgression(): Promise<void> {
     if (!el || !meRacer) return;
     try {
         const res = await fetch(`/api/stats/points-progression?racer_id=${meRacer.id}`);
-        const points: PointsProgression[] = res.ok ? await res.json() : [];
+        if (!res.ok) throw new Error('Failed to load progression');
+        const points: PointsProgression[] = await res.json();
         if (!points.length) { el.innerHTML = '<span class="text-muted">No data yet.</span>'; return; }
         const max = Math.max(...points.map(p => p.points), 1);
         el.innerHTML = points.map(p => `
             <div class="d-flex align-items-center gap-2 mb-1">
                 <small class="text-muted" style="width:42%">${escapeHtml(p.race_name)}</small>
-                <div class="flex-grow-1" style="background:#eee;border-radius:4px"><div style="height:12px;border-radius:4px;background:#d40000;width:${Math.round((p.points / max) * 100)}%"></div></div>
+                <div class="flex-grow-1" style="background:var(--track-bg, #eee);border-radius:4px"><div style="height:12px;border-radius:4px;background:var(--primary, #d40000);width:${Math.round((p.points / max) * 100)}%"></div></div>
                 <small class="fw-bold">${p.points}</small>
             </div>`).join('');
     } catch { el.innerHTML = '<span class="text-muted">Could not load.</span>'; }
@@ -205,6 +249,7 @@ async function loadHeadToHeadOptions(): Promise<void> {
     if (!select || !meRacer) return;
     try {
         const res = await fetch('/api/racers');
+        if (!res.ok) throw new Error('Failed to load racers');
         const racers: RacerOption[] = await res.json();
         racers.filter(r => r.id !== meRacer!.id).forEach(r => {
             const opt = document.createElement('option');
@@ -213,7 +258,13 @@ async function loadHeadToHeadOptions(): Promise<void> {
             select.appendChild(opt);
         });
         select.addEventListener('change', () => void loadHeadToHead(select.value));
-    } catch { /* ignore */ }
+    } catch {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.disabled = true;
+        opt.textContent = 'Could not load opponents';
+        select.appendChild(opt);
+    }
 }
 
 async function loadHeadToHead(opponentId: string): Promise<void> {
@@ -236,6 +287,7 @@ async function loadUpgrades(): Promise<void> {
     if (!ownedEl || !availEl) return;
     try {
         const res = await fetch('/api/me/upgrades');
+        if (!res.ok) throw new Error('Failed to load upgrades');
         const data: { owned: PlayerUpgrade[]; available: UpgradeCard[] } = await res.json();
 
         ownedEl.innerHTML = data.owned.length ? data.owned.map(u => `
@@ -254,21 +306,36 @@ async function loadUpgrades(): Promise<void> {
 
         ownedEl.querySelectorAll<HTMLButtonElement>('.toggle-btn').forEach(btn => {
             btn.addEventListener('click', async () => {
-                await fetch('/api/me/upgrades/toggle', {
-                    method: 'PUT', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ id: Number(btn.dataset.id), equipped: btn.dataset.equipped !== 'true' }),
-                });
-                void loadUpgrades();
+                if (btn.disabled) return;
+                btn.disabled = true;
+                try {
+                    const r = await fetch('/api/me/upgrades/toggle', {
+                        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id: Number(btn.dataset.id), equipped: btn.dataset.equipped !== 'true' }),
+                    });
+                    if (!r.ok) throw new Error('Toggle failed');
+                    await loadUpgrades();
+                } catch {
+                    btn.disabled = false;
+                    btn.textContent = 'Try again';
+                }
             });
         });
         availEl.querySelectorAll<HTMLButtonElement>('.buy-btn').forEach(btn => {
             btn.addEventListener('click', async () => {
+                if (btn.disabled) return;
                 btn.disabled = true;
-                await fetch('/api/me/upgrades/buy', {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ upgrade_id: Number(btn.dataset.id), season_id: meSeasonID, round: 0 }),
-                });
-                void loadUpgrades();
+                try {
+                    const r = await fetch('/api/me/upgrades/buy', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ upgrade_id: Number(btn.dataset.id), season_id: meSeasonID, round: 0 }),
+                    });
+                    if (!r.ok) throw new Error('Buy failed');
+                    await loadUpgrades();
+                } catch {
+                    btn.disabled = false;
+                    btn.textContent = 'Try again';
+                }
             });
         });
     } catch {
@@ -277,4 +344,4 @@ async function loadUpgrades(): Promise<void> {
     }
 }
 
-init();
+void init();
