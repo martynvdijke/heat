@@ -26,11 +26,12 @@ const (
 	mcpMaxListLimit     = 500
 )
 
-// MCPHandler serves a read-only Model Context Protocol server over Streamable
-// HTTP at POST /api/mcp. Authentication is a static bearer token read from the
+// MCPHandler serves a Model Context Protocol server over Streamable HTTP at
+// POST /api/mcp. Authentication is a static bearer token read from the
 // MCP_TOKEN environment variable; the data is the single global Heat database,
-// so no per-user scoping is applied. Player session tokens and other secrets
-// are never exposed by any tool.
+// so no per-user scoping is applied. Read tools are always available. Mutating
+// tools are opt-in and only exposed when MCP_WRITES is truthy. Player session
+// tokens and other secrets are never exposed by any tool.
 type MCPHandler struct {
 	S *app.Server
 }
@@ -211,14 +212,19 @@ func (h *MCPHandler) dispatch(req rpcRequest) (any, *rpcError) {
 				"name":    mcpServerName,
 				"version": mcpServerVersion,
 			},
-			"instructions": "Read-only access to your Heat: Pedal to the Metal championship data. Use list_seasons, list_racers and list_tracks for reference data; racer_stats_by_season and season_standings for championship results; head_to_head and get_stats for comparisons, streaks, consistency and ELO; and list_race_history for archived races.",
+			"instructions": mcpInstructions(),
 		}, nil
 
 	case "ping":
 		return map[string]any{}, nil
 
 	case "tools/list":
-		return map[string]any{"tools": mcpToolDefinitions()}, nil
+		writes := mcpWritesEnabled()
+		tools := mcpReadToolDefinitions()
+		if writes {
+			tools = append(tools, mcpWriteToolDefinitions()...)
+		}
+		return map[string]any{"tools": tools}, nil
 
 	case "tools/call":
 		var params struct {
@@ -228,7 +234,11 @@ func (h *MCPHandler) dispatch(req rpcRequest) (any, *rpcError) {
 		if err := json.Unmarshal(req.Params, &params); err != nil || params.Name == "" {
 			return nil, &rpcError{Code: -32602, Message: "tools/call requires a tool name"}
 		}
-		if !mcpToolExists(params.Name) {
+		writes := mcpWritesEnabled()
+		if !mcpToolExists(params.Name, writes) {
+			if !writes && mcpWriteToolExists(params.Name) {
+				return mcpToolErrorResult(fmt.Sprintf("write tool %q is disabled: set MCP_WRITES=enabled on the server", params.Name)), nil
+			}
 			return nil, &rpcError{Code: -32602, Message: fmt.Sprintf("unknown tool: %s", params.Name)}
 		}
 		result, err := h.callTool(params.Name, params.Arguments)
@@ -298,7 +308,15 @@ func mcpSeasonIDSchema() map[string]any {
 	}
 }
 
-func mcpToolDefinitions() []map[string]any {
+func mcpInstructions() string {
+	base := "Access your Heat: Pedal to the Metal championship data. Use list_seasons, list_racers and list_tracks for reference data; racer_stats_by_season and season_standings for championship results; head_to_head and get_stats for comparisons, streaks, consistency and ELO; and list_race_history for archived races."
+	if mcpWritesEnabled() {
+		base += " Write tools are enabled: use them to update championship data. Changes apply to the single global championship database."
+	}
+	return base
+}
+
+func mcpReadToolDefinitions() []map[string]any {
 	return []map[string]any{
 		{
 			"name":        "list_seasons",
@@ -375,8 +393,24 @@ func mcpToolDefinitions() []map[string]any {
 	}
 }
 
-func mcpToolExists(name string) bool {
-	for _, t := range mcpToolDefinitions() {
+func mcpToolExists(name string, writes bool) bool {
+	for _, t := range mcpReadToolDefinitions() {
+		if t["name"] == name {
+			return true
+		}
+	}
+	if writes {
+		for _, t := range mcpWriteToolDefinitions() {
+			if t["name"] == name {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func mcpWriteToolExists(name string) bool {
+	for _, t := range mcpWriteToolDefinitions() {
 		if t["name"] == name {
 			return true
 		}
@@ -423,6 +457,9 @@ func (h *MCPHandler) callTool(name string, rawArgs json.RawMessage) (any, error)
 	case "list_race_history":
 		return h.toolListRaceHistory(rawArgs)
 	default:
+		if mcpWritesEnabled() && mcpWriteToolExists(name) {
+			return h.callWriteTool(name, rawArgs)
+		}
 		return nil, fmt.Errorf("unknown tool: %s", name)
 	}
 }
