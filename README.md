@@ -229,7 +229,7 @@ Admins upload unofficial maps, rule sheets, and expansion files from the **Libra
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
 | `GET` | `/api/version` | No | Get application version |
-| `POST` | `/api/mcp` | Bearer (`MCP_TOKEN`) | Read-only personal MCP server (Streamable HTTP) |
+| `POST` | `/api/mcp` | Bearer (`MCP_TOKEN`) | Personal MCP server (Streamable HTTP); read-only unless `MCP_WRITES` is enabled |
 | `GET` | `/ws` | No | WebSocket endpoint for live race updates |
 | `GET` | `/docs` | No | Swagger UI documentation |
 | `GET` | `/api-docs` | No | OpenAPI spec (JSON) |
@@ -316,19 +316,28 @@ Racers can sign in with the email address on file for their racer profile (manag
 
 ## 🤖 MCP Server
 
-Heat exposes a personal, read-only [Model Context Protocol](https://modelcontextprotocol.io/)
+Heat exposes a personal [Model Context Protocol](https://modelcontextprotocol.io/)
 server over Streamable HTTP at `POST /api/mcp`. Authentication is a static
-bearer token from the `MCP_TOKEN` environment variable; leave it unset or empty
-to disable the endpoint (every request then receives `401`). The tools read the
-same championship data as the web UI and never expose player session tokens or
-other secrets.
+bearer token from the `MCP_TOKEN` environment variable; leave it
+unset or empty to disable the endpoint (every request then receives `401`). The
+tools operate on the same global championship data as the web UI and never
+expose player session tokens, API keys, SMTP/Telegram/WLED/AI settings,
+backups or other secrets.
+
+Read tools are always available. Mutating (write) tools are opt-in and are only
+listed/callable when `MCP_WRITES` is truthy (`1`, `true`, `yes`, `enabled`,
+case-insensitive). Set `MCP_WRITES=enabled` to turn them on. Write calls use the
+same core DB/service operations and validation/cascades as the admin API.
 
 ```bash
 # Set a long random token on the server (and in docker-compose / your .env)
 MCP_TOKEN="$(openssl rand -hex 32)"
+
+# Opt in to write tools (deployment default is off / read-only)
+MCP_WRITES=enabled
 ```
 
-Available tools:
+Read tools:
 
 | Tool | Description |
 |---|---|
@@ -340,6 +349,33 @@ Available tools:
 | `head_to_head` | Two-racer comparison: races, wins each way, average finishes |
 | `get_stats` | Consistency ratings, podium streaks and ELO ratings |
 | `list_race_history` | Archived season/oneoff races, newest first |
+
+Write tools (only exposed when `MCP_WRITES` is enabled):
+
+| Tool | Description |
+|---|---|
+| `upsert_racer`, `update_racer_ranks`, `delete_racer` | Create/update racers, bulk ranks, racer cascade delete |
+| `update_race_info` | Current race country/track/laps/next race date |
+| `save_track`, `delete_track`, `set_board_game_tracks` | Track CRUD and board-game track selection |
+| `save_race_history`, `delete_race_history`, `delete_oneoff_race` | Archive/delete race history and one-off races |
+| `create_season`, `archive_season`, `delete_season` | Season lifecycle |
+| `take_round_snapshot`, `update_round_scores`, `finalize_round`, `rename_round`, `delete_round_snapshot` | Round snapshots/scores/finalization |
+| `post_race_state` | Race lifecycle transitions (start/pause/resume/stop) |
+| `save_quote`, `delete_quote` | Quote CRUD |
+| `save_team`, `delete_team`, `assign_team` | Team CRUD and racer assignment |
+| `add_heat_card`, `delete_heat_card` | Heat card tracking |
+| `add_gear_shift`, `delete_gear_shift` | Gear shift log |
+| `save_upgrade_card`, `delete_upgrade_card` | Upgrade card catalog |
+| `buy_player_upgrade`, `toggle_player_upgrade`, `delete_player_upgrade` | Racer upgrade ownership/equip |
+| `assign_legend_ability`, `toggle_legend_ability` | Racer legend abilities |
+| `set_weather`, `delete_weather` | Weather condition windows |
+| `add_turbo_log`, `delete_turbo_log` | Turbo usage log |
+| `delete_lap_records`, `delete_race_event` | Delete lap history for a race / a race event |
+
+Write parity intentionally excludes settings and secrets (AI, email/SMTP,
+Telegram, WLED incl. arm/test, OTel, umami, backups incl. manual backup/logs),
+test endpoints, driver share-token generation, file uploads, admin
+users/sessions and account deletion.
 
 Example OpenCode remote MCP configuration:
 
