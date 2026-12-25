@@ -1,3 +1,10 @@
+# [1.86.0](https://github.com/martynvdijke/heat/compare/v1.85.0...v1.86.0) (2026-12-25)
+
+
+### Features
+
+* **mcp:** add opt-in write parity tools ([#172](https://github.com/martynvdijke/heat/issues/172)) ([cd77703](https://github.com/martynvdijke/heat/commit/cd7770315520cf20d94e89dbb170bbb24e87e395))
+
 # [1.85.0](https://github.com/martynvdijke/heat/compare/v1.84.0...v1.85.0) (2026-12-24)
 
 
