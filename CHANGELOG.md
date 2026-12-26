@@ -1,3 +1,11 @@
+## [1.86.3](https://github.com/martynvdijke/heat/compare/v1.86.2...v1.86.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([3a268f0](https://github.com/martynvdijke/heat/commit/3a268f07c59fcc8ab39331b59445734309b1dc69))
+* **mobile:** start websocket after first frame ([e4fe185](https://github.com/martynvdijke/heat/commit/e4fe185ef8f2fc8d019cbcf3c3847c97639f33bc))
+
 ## [1.86.2](https://github.com/martynvdijke/heat/compare/v1.86.1...v1.86.2) (2026-12-26)
 
 
