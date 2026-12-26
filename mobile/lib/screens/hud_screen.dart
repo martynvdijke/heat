@@ -30,7 +30,10 @@ class _HudScreenState extends ConsumerState<HudScreen>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     )..repeat(reverse: true);
-    ref.read(wsConnectionProvider).ensureStarted();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(wsConnectionProvider).ensureStarted();
+    });
   }
 
   @override

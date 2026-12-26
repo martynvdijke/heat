@@ -16,8 +16,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void initState() {
     super.initState();
     // The shared socket starts with the home screen and keeps running while
-    // the user moves between screens.
-    ref.read(wsConnectionProvider).ensureStarted();
+    // the user moves between screens. Defer until after the first frame:
+    // starting the socket updates liveProvider, which Riverpod forbids during
+    // a widget lifecycle callback.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(wsConnectionProvider).ensureStarted();
+    });
   }
 
   @override
