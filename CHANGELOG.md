@@ -1,3 +1,10 @@
+## [1.86.2](https://github.com/martynvdijke/heat/compare/v1.86.1...v1.86.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **play-store:** publish releases to the closed testing track by default ([3295567](https://github.com/martynvdijke/heat/commit/3295567e367f35d604a0d27a5f1177ed771fd387))
+
 ## [1.86.1](https://github.com/martynvdijke/heat/compare/v1.86.0...v1.86.1) (2026-12-25)
 
 # [1.86.0](https://github.com/martynvdijke/heat/compare/v1.85.0...v1.86.0) (2026-12-25)
