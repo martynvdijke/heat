@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"heat/audit"
 	"heat/models"
 	"heat/racing"
 )
@@ -162,6 +163,7 @@ func (h *Handler) TakeRoundSnapshot(c *gin.Context) {
 		return
 	}
 
+	h.auditEvent(c, "round.create", "round", strconv.FormatInt(snapshotID, 10), actorLabel(audit.ActorFromContext(c))+" created round "+strconv.Itoa(roundNum)+" snapshot #"+strconv.FormatInt(snapshotID, 10), map[string]any{"round": roundNum, "race_name": input.RaceName, "season_id": input.SeasonID})
 	h.S.BroadcastRacers()
 	c.JSON(http.StatusOK, gin.H{"id": snapshotID, "round": roundNum})
 }
@@ -440,6 +442,7 @@ func (h *Handler) DeleteRoundSnapshot(c *gin.Context) {
 	}
 	h.S.StatsCache.InvalidatePrefix("stats:")
 	h.S.BroadcastRacers()
+	h.auditEvent(c, "round.delete", "round", id, actorLabel(audit.ActorFromContext(c))+" deleted round snapshot #"+id, map[string]any{"round_id": id})
 	c.Status(http.StatusOK)
 }
 
@@ -578,6 +581,7 @@ func (h *Handler) UpdateRoundScores(c *gin.Context) {
 	h.S.StatsCache.InvalidatePrefix("stats:")
 	h.S.BroadcastRacers()
 
+	h.auditEvent(c, "round.scores.update", "round", idStr, actorLabel(audit.ActorFromContext(c))+" updated scores for round #"+idStr, map[string]any{"round_id": idStr, "score_count": len(scores)})
 	c.JSON(http.StatusOK, gin.H{"status": "saved"})
 }
 
@@ -756,6 +760,7 @@ func (h *Handler) FinalizeRound(c *gin.Context) {
 		h.enqueueTelegram(models.TelegramEvent{Kind: "round_final"})
 	}
 
+	h.auditEvent(c, "round.finalize", "round", idStr, actorLabel(audit.ActorFromContext(c))+" finalized round #"+idStr+" ("+raceName+")", map[string]any{"round_id": idStr, "race_name": raceName, "was_final": wasFinal})
 	c.JSON(http.StatusOK, gin.H{"status": "finalized"})
 }
 
@@ -821,6 +826,7 @@ func (h *Handler) RenameRound(c *gin.Context) {
 		return
 	}
 
+	h.auditEvent(c, "round.rename", "round", idStr, actorLabel(audit.ActorFromContext(c))+" renamed round #"+idStr+" to "+input.RaceName, map[string]any{"round_id": idStr, "race_name": input.RaceName})
 	c.JSON(http.StatusOK, gin.H{"status": "renamed"})
 }
 
@@ -898,6 +904,7 @@ func (h *Handler) CreateSeason(c *gin.Context) {
 			h.S.DB.Exec("INSERT OR IGNORE INTO season_modules (season_id, module_id) VALUES (?, ?)", id, moduleID)
 		}
 	}
+	h.auditEvent(c, "season.create", "season", strconv.FormatInt(id, 10), actorLabel(audit.ActorFromContext(c))+" created season #"+strconv.FormatInt(id, 10)+" ("+input.Name+")", map[string]any{"name": input.Name, "modules": input.Modules})
 	c.JSON(http.StatusOK, gin.H{"id": id})
 }
 
@@ -919,6 +926,7 @@ func (h *Handler) DeleteSeason(c *gin.Context) {
 	h.S.DB.Exec("DELETE FROM round_snapshots WHERE season_id = ?", id)
 	h.S.DB.Exec("DELETE FROM season_modules WHERE season_id = ?", id)
 	h.S.DB.Exec("DELETE FROM seasons WHERE id = ?", id)
+	h.auditEvent(c, "season.delete", "season", id, actorLabel(audit.ActorFromContext(c))+" deleted season #"+id, map[string]any{"season_id": id})
 	c.Status(http.StatusOK)
 }
 
@@ -942,5 +950,6 @@ func (h *Handler) ArchiveSeason(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "season.archive", "season", id, actorLabel(audit.ActorFromContext(c))+" archived season #"+id, map[string]any{"season_id": id})
 	c.Status(http.StatusOK)
 }

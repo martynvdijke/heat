@@ -4,12 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"heat/app"
+	"heat/audit"
 	"heat/middleware"
 )
 
@@ -69,6 +71,13 @@ func (h *Handler) ExportMe(c *gin.Context) {
 		"telegram":     h.racerTelegram(racerID),
 		"devices":      h.racerDevices(racerID),
 	}
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     "account.export",
+		EntityType: "racer",
+		EntityID:   strconv.Itoa(racerID),
+		Summary:    actorLabel(audit.ActorFromContext(c)) + " exported racer #" + strconv.Itoa(racerID) + " data",
+		Metadata:   map[string]any{"racer_id": racerID},
+	})
 	c.Header("Content-Disposition", `attachment; filename="heat-racer-export.json"`)
 	c.JSON(http.StatusOK, out)
 }
@@ -113,6 +122,15 @@ func (h *Handler) DeleteMe(c *gin.Context) {
 	}
 	h.S.RacerSessionsMu.Unlock()
 	clearRacerSessionCookie(c, h.S.SecureCookies)
+	actor := audit.ActorFromContext(c)
+	audit.Log(c, h.S.DB, audit.Event{
+		Actor:      &actor,
+		Action:     "account.delete",
+		EntityType: "racer",
+		EntityID:   strconv.Itoa(racerID),
+		Summary:    actorLabel(actor) + " deleted their racer account #" + strconv.Itoa(racerID),
+		Metadata:   map[string]any{"racer_id": racerID, "results": "anonymised"},
+	})
 	h.S.BroadcastRacers()
 	c.JSON(http.StatusOK, gin.H{"status": "ok", "deleted": "racer", "results": "anonymised"})
 }
@@ -220,6 +238,13 @@ func (h *Handler) ExportAccount(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     "account.export",
+		EntityType: "user",
+		EntityID:   strconv.Itoa(id),
+		Summary:    username + " exported their admin account data",
+		Metadata:   map[string]any{"username": username},
+	})
 	c.Header("Content-Disposition", `attachment; filename="heat-account-export.json"`)
 	c.JSON(http.StatusOK, gin.H{
 		"exported_at":  time.Now().UTC().Format(time.RFC3339),
@@ -289,6 +314,14 @@ func (h *Handler) DeleteAccount(c *gin.Context) {
 	h.S.DeleteAllSessions()
 	c.SetCookie("session", "", -1, "/", "", h.S.SecureCookies, true)
 	h.S.Log.Infof("account", "Admin account %d deleted; all sessions revoked", info.AdminUserID)
+	audit.Log(c, h.S.DB, audit.Event{
+		Actor:      &audit.Actor{Type: "admin", ID: strconv.Itoa(info.AdminUserID), Role: "admin", AuthMethod: "session"},
+		Action:     "account.delete",
+		EntityType: "user",
+		EntityID:   strconv.Itoa(info.AdminUserID),
+		Summary:    "admin account #" + strconv.Itoa(info.AdminUserID) + " deleted; all sessions revoked",
+		Metadata:   map[string]any{"admin_user_id": info.AdminUserID},
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "ok", "deleted": "admin"})
 }
 

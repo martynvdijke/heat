@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"golang.org/x/oauth2"
 
 	"heat/app"
+	"heat/audit"
 )
 
 // OIDCClaims is the verified ID token payload Heat cares about.
@@ -141,6 +143,18 @@ func oidcMobileDevice(c *gin.Context) string {
 // oidcAbort finishes a native login with an error the app can display instead
 // of leaving it polling until the pending entry expires.
 func (h *Handler) oidcAbort(c *gin.Context, device string, status int, message string) {
+	outcome := "failure"
+	if status == http.StatusUnauthorized || status == http.StatusForbidden {
+		outcome = "denied"
+	}
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     "auth.oidc.login.failure",
+		EntityType: "user",
+		Outcome:    outcome,
+		HTTPStatus: status,
+		Summary:    "OIDC login failed (HTTP " + strconv.Itoa(status) + ")",
+		Metadata:   map[string]any{"mobile": device != "", "status": status},
+	})
 	if device != "" {
 		h.S.PutOIDCPendingLoginError(device, message)
 		oidcClearCookie(c, "oidc_device", h.S.SecureCookies)
@@ -395,6 +409,16 @@ func (h *Handler) HandleOIDCCallback(c *gin.Context) {
 	_ = h.S.DB.QueryRow("SELECT id FROM admin_users WHERE oidc_sub = ?", sub).Scan(&oidcAdminID)
 	ttl := h.S.EffectiveSessionTTL()
 	h.S.PutSession(sessionID, app.SessionInfo{Expiry: time.Now().Add(ttl).Unix(), IP: c.ClientIP(), AdminUserID: oidcAdminID})
+	var oidcUsername string
+	h.S.DB.QueryRow("SELECT username FROM admin_users WHERE id = ?", oidcAdminID).Scan(&oidcUsername)
+	audit.Log(c, h.S.DB, audit.Event{
+		Actor:      &audit.Actor{Type: "admin", ID: strconv.Itoa(oidcAdminID), Username: oidcUsername, Role: "admin", AuthMethod: "oidc"},
+		Action:     "auth.oidc.login.success",
+		EntityType: "user",
+		EntityID:   strconv.Itoa(oidcAdminID),
+		Summary:    oidcUsername + " signed in via OIDC",
+		Metadata:   map[string]any{"mobile": device != ""},
+	})
 	if device != "" {
 		// Native app flow: hand the session to the polling client rather than
 		// setting a cookie in the browser that happens to complete the login.
@@ -462,10 +486,18 @@ func (h *Handler) LinkOrProvisionOIDCUser(sub string, claims *OIDCClaims) error 
 // @Success 302 {string} string "Redirect to IdP logout"
 // @Router /api/auth/oidc/logout [get]
 func (h *Handler) HandleOIDCLogout(c *gin.Context) {
+	actor := audit.ActorFromContext(c)
 	if cookie, err := c.Request.Cookie("session"); err == nil {
 		h.S.DeleteSession(cookie.Value)
 	}
 	c.SetCookie("session", "", -1, "/", "", h.S.SecureCookies, true)
+	audit.Log(c, h.S.DB, audit.Event{
+		Actor:      &actor,
+		Action:     "auth.oidc.logout",
+		EntityType: "user",
+		EntityID:   actor.ID,
+		Summary:    actorLabel(actor) + " signed out via OIDC",
+	})
 	if !h.S.OIDC.Enabled {
 		c.Redirect(http.StatusFound, "/")
 		return

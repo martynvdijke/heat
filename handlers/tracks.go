@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
+	"heat/audit"
 	"heat/ent"
 	"heat/ent/aisetting"
 	"heat/ent/track"
@@ -191,6 +193,14 @@ func (h *Handler) SaveTrack(c *gin.Context) {
 		}
 	}
 
+	actor := audit.ActorFromContext(c)
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     "track.save",
+		EntityType: "track",
+		EntityID:   t.ID,
+		Summary:    actorLabel(actor) + " saved track " + t.ID + " (" + t.Name + ")",
+		Metadata:   map[string]any{"name": t.Name, "country": t.Country, "extension_id": t.ExtensionID, "module_id": t.ModuleID},
+	})
 	c.JSON(http.StatusOK, t)
 }
 
@@ -251,6 +261,13 @@ func (h *Handler) SetBoardGameTracks(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	actor := audit.ActorFromContext(c)
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     "board_game.tracks.update",
+		EntityType: "board_game_tracks",
+		Summary:    actorLabel(actor) + " replaced board game track list (" + strconv.Itoa(len(input.TrackIDs)) + " ids)",
+		Metadata:   map[string]any{"track_ids": input.TrackIDs},
+	})
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
@@ -270,7 +287,13 @@ func (h *Handler) DeleteTrack(c *gin.Context) {
 	// Uploaded maps stay in the library but lose their association with the
 	// deleted track.
 	h.S.DB.Exec("UPDATE assets SET track_id = '' WHERE track_id = ?", id)
-
+	actor := audit.ActorFromContext(c)
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     "track.delete",
+		EntityType: "track",
+		EntityID:   id,
+		Summary:    actorLabel(actor) + " deleted track " + id,
+	})
 	c.Status(http.StatusOK)
 }
 

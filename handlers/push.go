@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"heat/audit"
 	"heat/middleware"
 	"heat/pkg/push"
 )
@@ -129,6 +130,7 @@ func (h *Handler) RegisterPushDevice(c *gin.Context) {
 	}
 
 	h.S.Log.Infof("push", "Registered push device platform=%s racer_id=%d", platform, racerID)
+	h.auditEvent(c, "push_device.register", "push_device", "", actorLabel(audit.ActorFromContext(c))+" registered a push device ("+platform+")", map[string]any{"platform": platform, "device_name": req.DeviceName, "racer_id": racerID})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
@@ -160,6 +162,7 @@ func (h *Handler) DeletePushDevice(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "push_device.delete", "push_device", "", actorLabel(audit.ActorFromContext(c))+" removed a push device", map[string]any{"racer_id": racerID})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 

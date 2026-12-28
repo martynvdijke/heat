@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"html"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"heat/app"
+	"heat/audit"
 	"heat/models"
 )
 
@@ -45,6 +47,13 @@ func (h *Handler) RequestPasswordReset(c *gin.Context) {
 		if err != sql.ErrNoRows {
 			h.S.Log.Errorf("password-reset", "RequestPasswordReset: lookup error: %v", err)
 		}
+		audit.Log(c, h.S.DB, audit.Event{
+			Actor:      &audit.Actor{Type: "anonymous", Username: input.Email, AuthMethod: "password"},
+			Action:     "auth.password_reset.request",
+			EntityType: "user",
+			Summary:    "password reset requested for unknown email " + input.Email,
+			Metadata:   map[string]any{"account_found": false},
+		})
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 		return
 	}
@@ -66,6 +75,14 @@ func (h *Handler) RequestPasswordReset(c *gin.Context) {
 		h.S.Log.Errorf("password-reset", "RequestPasswordReset: failed to send email to %q: %v", input.Email, err)
 	}
 
+	audit.Log(c, h.S.DB, audit.Event{
+		Actor:      &audit.Actor{Type: "anonymous", ID: strconv.Itoa(userID), Username: input.Email, AuthMethod: "password"},
+		Action:     "auth.password_reset.request",
+		EntityType: "user",
+		EntityID:   strconv.Itoa(userID),
+		Summary:    "password reset link requested for user #" + strconv.Itoa(userID),
+		Metadata:   map[string]any{"account_found": true},
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
@@ -107,6 +124,13 @@ func (h *Handler) ResetPassword(c *gin.Context) {
 	input.Token = strings.TrimSpace(input.Token)
 
 	if len(input.Password) < 8 {
+		audit.Log(c, h.S.DB, audit.Event{
+			Actor:      &audit.Actor{Type: "anonymous", AuthMethod: "password"},
+			Action:     "auth.password_reset.failure",
+			Summary:    "password reset rejected: new password too short",
+			Outcome:    "failure",
+			HTTPStatus: http.StatusBadRequest,
+		})
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "Password must be at least 8 characters"})
 		return
 	}
@@ -116,11 +140,25 @@ func (h *Handler) ResetPassword(c *gin.Context) {
 	var expiresAt string
 	err := h.S.DB.QueryRow("SELECT admin_user_id, used, expires_at FROM password_reset_tokens WHERE token = ?", input.Token).Scan(&userID, &used, &expiresAt)
 	if err != nil || used != 0 {
+		audit.Log(c, h.S.DB, audit.Event{
+			Actor:      &audit.Actor{Type: "anonymous", AuthMethod: "password"},
+			Action:     "auth.password_reset.failure",
+			Summary:    "password reset rejected: invalid or used token",
+			Outcome:    "denied",
+			HTTPStatus: http.StatusBadRequest,
+		})
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "Invalid or expired reset token"})
 		return
 	}
 	exp, err := time.Parse(resetTimeLayout, expiresAt)
 	if err != nil || !time.Now().Before(exp) {
+		audit.Log(c, h.S.DB, audit.Event{
+			Actor:      &audit.Actor{Type: "anonymous", AuthMethod: "password"},
+			Action:     "auth.password_reset.failure",
+			Summary:    "password reset rejected: expired token",
+			Outcome:    "denied",
+			HTTPStatus: http.StatusBadRequest,
+		})
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "Invalid or expired reset token"})
 		return
 	}
@@ -140,6 +178,15 @@ func (h *Handler) ResetPassword(c *gin.Context) {
 	setSessionCookie(c, sessionID, h.S.SecureCookies, ttl)
 
 	h.S.Log.Infof("password-reset", "Password reset for user %d", userID)
+	var username string
+	h.S.DB.QueryRow("SELECT username FROM admin_users WHERE id = ?", userID).Scan(&username)
+	audit.Log(c, h.S.DB, audit.Event{
+		Actor:      &audit.Actor{Type: "admin", ID: strconv.Itoa(userID), Username: username, Role: "admin", AuthMethod: "password"},
+		Action:     "auth.password_reset.success",
+		EntityType: "user",
+		EntityID:   strconv.Itoa(userID),
+		Summary:    "password reset completed for admin " + username,
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 

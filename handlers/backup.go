@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"heat/audit"
 	"heat/db"
 	"heat/models"
 )
@@ -64,6 +65,13 @@ func (h *Handler) SaveBackupSettings(c *gin.Context) {
 	}
 
 	h.S.Log.Infof("backup", "Backup settings saved: enabled=%v interval=%dhrs retention=%d", s.Enabled, s.IntervalHrs, s.RetentionCount)
+	actor := audit.ActorFromContext(c)
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     "settings.backup.update",
+		EntityType: "backup_settings",
+		Summary:    actorLabel(actor) + " updated backup settings",
+		Metadata:   map[string]any{"enabled": s.Enabled, "interval_hrs": s.IntervalHrs, "retention_count": s.RetentionCount},
+	})
 	c.Status(http.StatusOK)
 }
 
@@ -85,6 +93,12 @@ func (h *Handler) TriggerManualBackup(c *gin.Context) {
 		h.S.Log.Warnf("backup", "Prune failed: %v", err)
 	}
 	h.S.Log.Infof("backup", "Manual backup created successfully")
+	actor := audit.ActorFromContext(c)
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     "backup.manual.create",
+		EntityType: "backup",
+		Summary:    actorLabel(actor) + " created a manual database backup",
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 

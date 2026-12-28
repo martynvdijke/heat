@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"heat/audit"
 	"heat/ent"
 	"heat/ent/quote"
 	"heat/models"
@@ -81,6 +82,14 @@ func (h *Handler) HandleQuotes(c *gin.Context) {
 			return
 		}
 		q.ID = created.ID
+		actor := audit.ActorFromContext(c)
+		audit.Log(c, h.S.DB, audit.Event{
+			Action:     "quote.create",
+			EntityType: "quote",
+			EntityID:   strconv.Itoa(q.ID),
+			Summary:    actorLabel(actor) + " created quote #" + strconv.Itoa(q.ID) + " by " + q.Author,
+			Metadata:   map[string]any{"author": q.Author, "text": q.Text},
+		})
 		c.JSON(http.StatusCreated, q)
 	case "PUT":
 		var q models.Quote
@@ -97,6 +106,14 @@ func (h *Handler) HandleQuotes(c *gin.Context) {
 			internalError(c, err)
 			return
 		}
+		actor := audit.ActorFromContext(c)
+		audit.Log(c, h.S.DB, audit.Event{
+			Action:     "quote.update",
+			EntityType: "quote",
+			EntityID:   strconv.Itoa(q.ID),
+			Summary:    actorLabel(actor) + " updated quote #" + strconv.Itoa(q.ID),
+			Metadata:   map[string]any{"author": q.Author, "text": q.Text},
+		})
 		c.JSON(http.StatusOK, q)
 	case "DELETE":
 		idStr := c.Query("id")
@@ -114,6 +131,13 @@ func (h *Handler) HandleQuotes(c *gin.Context) {
 			internalError(c, err)
 			return
 		}
+		actor := audit.ActorFromContext(c)
+		audit.Log(c, h.S.DB, audit.Event{
+			Action:     "quote.delete",
+			EntityType: "quote",
+			EntityID:   strconv.Itoa(id),
+			Summary:    actorLabel(actor) + " deleted quote #" + strconv.Itoa(id),
+		})
 		c.Status(http.StatusOK)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"heat/app"
+	"heat/audit"
 	"heat/models"
 )
 
@@ -55,6 +56,7 @@ func (h *Handler) AddHeatCard(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "heat_card.add", "racer", strconv.Itoa(hc.RacerID), actorLabel(audit.ActorFromContext(c))+" added heat card to racer #"+strconv.Itoa(hc.RacerID)+" ("+hc.Location+")", map[string]any{"racer_id": hc.RacerID, "location": hc.Location, "card_type": hc.CardType, "lap_added": hc.LapAdded})
 	app.TrySend(h.S, h.S.GameMechanicsBroadcast, models.GameMechanicsUpdate{Type: "heat_cards", RacerID: hc.RacerID, Action: "added"})
 	c.Status(http.StatusOK)
 }
@@ -73,6 +75,7 @@ func (h *Handler) MoveHeatCard(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "heat_card.move", "heat_card", strconv.Itoa(req.CardID), actorLabel(audit.ActorFromContext(c))+" moved heat card #"+strconv.Itoa(req.CardID)+" to "+req.Location, map[string]any{"card_id": req.CardID, "location": req.Location})
 	c.Status(http.StatusOK)
 }
 
@@ -86,6 +89,7 @@ func (h *Handler) DeleteHeatCard(c *gin.Context) {
 	var racerID int
 	h.S.DB.QueryRow("SELECT racer_id FROM heat_cards WHERE id = ?", id).Scan(&racerID)
 	h.S.DB.Exec("DELETE FROM heat_cards WHERE id = ?", id)
+	h.auditEvent(c, "heat_card.delete", "heat_card", strconv.Itoa(id), actorLabel(audit.ActorFromContext(c))+" deleted heat card #"+strconv.Itoa(id), map[string]any{"card_id": id, "racer_id": racerID})
 	app.TrySend(h.S, h.S.GameMechanicsBroadcast, models.GameMechanicsUpdate{Type: "heat_cards", RacerID: racerID, Action: "removed"})
 	c.Status(http.StatusOK)
 }
@@ -98,6 +102,7 @@ func (h *Handler) ClearHeatCards(c *gin.Context) {
 	} else {
 		h.S.DB.Exec("DELETE FROM heat_cards")
 	}
+	h.auditEvent(c, "heat_card.clear", "heat_card", racerIDStr, actorLabel(audit.ActorFromContext(c))+" cleared heat cards", map[string]any{"racer_id": racerID})
 	c.Status(http.StatusOK)
 }
 
@@ -158,6 +163,7 @@ func (h *Handler) AddGearShift(c *gin.Context) {
 			return d
 		}(),
 	})
+	h.auditEvent(c, "gear_shift.add", "racer", strconv.Itoa(gs.RacerID), actorLabel(audit.ActorFromContext(c))+" recorded gear "+strconv.Itoa(gs.Gear)+" on lap "+strconv.Itoa(gs.Lap)+" for racer #"+strconv.Itoa(gs.RacerID), map[string]any{"racer_id": gs.RacerID, "lap": gs.Lap, "gear": gs.Gear, "stress": gs.Stress})
 	c.Status(http.StatusOK)
 }
 
@@ -169,6 +175,7 @@ func (h *Handler) DeleteGearShift(c *gin.Context) {
 		return
 	}
 	h.S.DB.Exec("DELETE FROM gear_shifts WHERE id = ?", id)
+	h.auditEvent(c, "gear_shift.delete", "gear_shift", strconv.Itoa(id), actorLabel(audit.ActorFromContext(c))+" deleted gear shift #"+strconv.Itoa(id), map[string]any{"gear_shift_id": id})
 	c.Status(http.StatusOK)
 }
 
@@ -199,13 +206,18 @@ func (h *Handler) SaveUpgradeCard(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	action := "upgrade_card.update"
 	if u.ID == 0 {
-		_, err := h.S.DB.Exec("INSERT INTO upgrade_cards (name, description, card_type, cost, effects, extension_id) VALUES (?, ?, ?, ?, ?, ?)",
+		res, err := h.S.DB.Exec("INSERT INTO upgrade_cards (name, description, card_type, cost, effects, extension_id) VALUES (?, ?, ?, ?, ?, ?)",
 			u.Name, u.Description, u.CardType, u.Cost, u.Effects, u.ExtensionID)
 		if err != nil {
 			internalError(c, err)
 			return
 		}
+		if nid, _ := res.LastInsertId(); nid > 0 {
+			u.ID = int(nid)
+		}
+		action = "upgrade_card.create"
 	} else {
 		_, err := h.S.DB.Exec("UPDATE upgrade_cards SET name=?, description=?, card_type=?, cost=?, effects=?, extension_id=? WHERE id=?",
 			u.Name, u.Description, u.CardType, u.Cost, u.Effects, u.ExtensionID, u.ID)
@@ -214,6 +226,7 @@ func (h *Handler) SaveUpgradeCard(c *gin.Context) {
 			return
 		}
 	}
+	h.auditEvent(c, action, "upgrade_card", strconv.Itoa(u.ID), actorLabel(audit.ActorFromContext(c))+" saved upgrade card #"+strconv.Itoa(u.ID)+" ("+u.Name+")", map[string]any{"name": u.Name, "card_type": u.CardType, "cost": u.Cost, "extension_id": u.ExtensionID})
 	c.Status(http.StatusOK)
 }
 
@@ -226,6 +239,7 @@ func (h *Handler) DeleteUpgradeCard(c *gin.Context) {
 	}
 	h.S.DB.Exec("DELETE FROM upgrade_cards WHERE id = ?", id)
 	h.S.DB.Exec("DELETE FROM player_upgrades WHERE upgrade_id = ?", id)
+	h.auditEvent(c, "upgrade_card.delete", "upgrade_card", strconv.Itoa(id), actorLabel(audit.ActorFromContext(c))+" deleted upgrade card #"+strconv.Itoa(id), map[string]any{"upgrade_id": id})
 	c.Status(http.StatusOK)
 }
 
@@ -290,6 +304,7 @@ func (h *Handler) BuyUpgrade(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "upgrade.buy", "racer", strconv.Itoa(req.RacerID), actorLabel(audit.ActorFromContext(c))+" bought upgrade #"+strconv.Itoa(req.UpgradeID)+" for racer #"+strconv.Itoa(req.RacerID), map[string]any{"racer_id": req.RacerID, "upgrade_id": req.UpgradeID, "season_id": req.SeasonID, "round": req.Round})
 	app.TrySend(h.S, h.S.GameMechanicsBroadcast, models.GameMechanicsUpdate{
 		Type: "upgrades", RacerID: req.RacerID, Action: "bought",
 		Data: func() json.RawMessage {
@@ -318,6 +333,7 @@ func (h *Handler) ToggleUpgrade(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "upgrade.toggle", "player_upgrade", strconv.Itoa(req.ID), actorLabel(audit.ActorFromContext(c))+" set player upgrade #"+strconv.Itoa(req.ID)+" equipped="+strconv.FormatBool(req.Equipped), map[string]any{"player_upgrade_id": req.ID, "equipped": req.Equipped})
 	c.Status(http.StatusOK)
 }
 
@@ -329,6 +345,7 @@ func (h *Handler) DeletePlayerUpgrade(c *gin.Context) {
 		return
 	}
 	h.S.DB.Exec("DELETE FROM player_upgrades WHERE id = ?", id)
+	h.auditEvent(c, "player_upgrade.delete", "player_upgrade", strconv.Itoa(id), actorLabel(audit.ActorFromContext(c))+" deleted player upgrade #"+strconv.Itoa(id), map[string]any{"player_upgrade_id": id})
 	c.Status(http.StatusOK)
 }
 
@@ -405,6 +422,7 @@ func (h *Handler) AssignLegendAbility(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "legend_ability.assign", "racer", strconv.Itoa(req.RacerID), actorLabel(audit.ActorFromContext(c))+" assigned legend ability #"+strconv.Itoa(req.AbilityID)+" to racer #"+strconv.Itoa(req.RacerID), map[string]any{"racer_id": req.RacerID, "ability_id": req.AbilityID})
 	c.Status(http.StatusOK)
 }
 
@@ -426,6 +444,7 @@ func (h *Handler) ToggleLegendAbility(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "legend_ability.toggle", "racer_legend_ability", strconv.Itoa(req.ID), actorLabel(audit.ActorFromContext(c))+" set legend ability #"+strconv.Itoa(req.ID)+" active="+strconv.FormatBool(req.Active), map[string]any{"racer_legend_ability_id": req.ID, "active": req.Active})
 	c.Status(http.StatusOK)
 }
 
@@ -477,5 +496,6 @@ func (h *Handler) InitializeHeatDecks(c *gin.Context) {
 		// Deal 3 to hand
 		h.S.DB.Exec(`UPDATE heat_cards SET location = 'hand' WHERE racer_id = ? AND location = 'deck' LIMIT 3`, racerID)
 	}
+	h.auditEvent(c, "heat_deck.initialize", "race", strconv.Itoa(req.RaceID), actorLabel(audit.ActorFromContext(c))+" initialized heat decks for "+strconv.Itoa(len(req.RacerIDs))+" racers", map[string]any{"race_id": req.RaceID, "racer_ids": req.RacerIDs})
 	c.JSON(http.StatusOK, gin.H{"message": "Decks initialized"})
 }

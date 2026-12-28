@@ -5,10 +5,12 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 
+	"heat/audit"
 	"heat/db"
 	"heat/middleware"
 	"heat/models"
@@ -71,6 +73,7 @@ func (h *Handler) SaveAISettings(c *gin.Context) {
 		return
 	}
 	h.S.Log.Infof("ai", "AI settings saved: track_extract_url=%q text_gen_url=%q text_gen_model=%q enabled=%v", s.TrackExtractURL, s.TextGenURL, s.TextGenModel, s.Enabled)
+	h.auditEvent(c, "settings.ai.update", "ai_settings", "1", actorLabel(audit.ActorFromContext(c))+" updated AI settings", map[string]any{"enabled": s.Enabled, "text_gen_model": s.TextGenModel, "has_api_key": s.APIKey != ""})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
@@ -186,6 +189,7 @@ func (h *Handler) SaveNotificationSettings(c *gin.Context) {
 		return
 	}
 	h.S.Log.Infof("notification", "Notification settings saved: url=%q winner=%v podium=%v race_start=%v fcm_enabled=%v", s.GotiFyURL, s.NotifyWinner, s.NotifyPodium, s.NotifyRaceStart, s.FCMEnabled)
+	h.auditEvent(c, "settings.notification.update", "notification_settings", "1", actorLabel(audit.ActorFromContext(c))+" updated notification settings", map[string]any{"gotify_url": s.GotiFyURL, "notify_winner": s.NotifyWinner, "notify_race_start": s.NotifyRaceStart, "notify_podium": s.NotifyPodium, "fcm_enabled": s.FCMEnabled, "firebase_project_id": s.FirebaseProjectID})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
@@ -257,6 +261,7 @@ func (h *Handler) SaveEmailSettings(c *gin.Context) {
 	}
 
 	h.S.Log.Infof("email", "Email settings saved: host=%q from=%q enabled=%v", s.SMTPHost, s.FromAddr, s.Enabled)
+	h.auditEvent(c, "settings.email.update", "email_settings", "1", actorLabel(audit.ActorFromContext(c))+" updated email settings", map[string]any{"smtp_host": s.SMTPHost, "smtp_port": s.SMTPPort, "from_addr": s.FromAddr, "enabled": s.Enabled, "admin_email_changed": input.AdminEmail != ""})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
@@ -303,6 +308,7 @@ func (h *Handler) SaveUmamiSettings(c *gin.Context) {
 		return
 	}
 	h.S.Log.Infof("umami", "Umami settings saved: url=%q enabled=%v", s.URL, s.Enabled)
+	h.auditEvent(c, "settings.umami.update", "umami_settings", "1", actorLabel(audit.ActorFromContext(c))+" updated Umami analytics settings", map[string]any{"url": s.URL, "enabled": s.Enabled})
 	c.JSON(http.StatusOK, s)
 }
 
@@ -357,6 +363,7 @@ func (h *Handler) SaveOTelSettings(c *gin.Context) {
 		return
 	}
 	h.S.Log.Infof("otel", "OTel settings saved: endpoint=%q traces=%v metrics=%v logs=%v", s.Endpoint, s.TracesEnabled, s.MetricsEnabled, s.LogsEnabled)
+	h.auditEvent(c, "settings.otel.update", "otel_settings", "1", actorLabel(audit.ActorFromContext(c))+" updated OpenTelemetry settings", map[string]any{"endpoint": s.Endpoint, "traces_enabled": s.TracesEnabled, "metrics_enabled": s.MetricsEnabled, "logs_enabled": s.LogsEnabled})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
@@ -406,6 +413,7 @@ func (h *Handler) DeleteOneOffRace(c *gin.Context) {
 	}
 	h.S.DB.Exec("DELETE FROM race_results WHERE race_id = ?", id)
 	h.S.DB.Exec("DELETE FROM race_history WHERE id = ? AND race_type = 'oneoff'", id)
+	h.auditEvent(c, "oneoff_race.delete", "race", id, actorLabel(audit.ActorFromContext(c))+" deleted one-off race #"+id, map[string]any{"race_id": id})
 	c.Status(http.StatusOK)
 }
 
@@ -450,6 +458,7 @@ func (h *Handler) SaveWLEDSettings(c *gin.Context) {
 		return
 	}
 	h.S.Log.Infof("wled", "WLED settings saved: url=%q enabled=%v", s.URL, s.Enabled)
+	h.auditEvent(c, "settings.wled.update", "wled_settings", "1", actorLabel(audit.ActorFromContext(c))+" updated WLED settings", map[string]any{"url": s.URL, "enabled": s.Enabled})
 	c.JSON(http.StatusOK, s)
 }
 
@@ -468,9 +477,11 @@ func (h *Handler) TestWLED(c *gin.Context) {
 		return
 	}
 	if err := wled.New(h.S).SendTest(s.URL); err != nil {
+		h.auditEvent(c, "settings.wled.test", "wled_settings", "1", actorLabel(audit.ActorFromContext(c))+" WLED test failed", map[string]any{"ok": false})
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	h.auditEvent(c, "settings.wled.test", "wled_settings", "1", actorLabel(audit.ActorFromContext(c))+" sent a WLED test", map[string]any{"ok": true})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
@@ -505,5 +516,6 @@ func (h *Handler) SetWLEDArmed(c *gin.Context) {
 		return
 	}
 	h.S.WLEDArmed.Store(body.Armed)
+	h.auditEvent(c, "wled.armed.set", "wled", "", actorLabel(audit.ActorFromContext(c))+" set WLED armed="+strconv.FormatBool(body.Armed), map[string]any{"armed": body.Armed})
 	c.JSON(http.StatusOK, gin.H{"armed": body.Armed})
 }

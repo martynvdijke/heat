@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"heat/app"
+	"heat/audit"
 	"heat/middleware"
 	"heat/models"
 	"heat/racing"
@@ -93,6 +94,13 @@ func (h *Handler) StartTelegramLink(c *gin.Context) {
 	h.S.DB.QueryRow("SELECT COALESCE(bot_token, '') FROM telegram_settings WHERE id = 1").Scan(&botToken)
 	provided := strings.TrimSpace(c.GetHeader("X-Bot-Token"))
 	if botToken == "" || provided == "" || subtle.ConstantTimeCompare([]byte(provided), []byte(botToken)) != 1 {
+		audit.Log(c, h.S.DB, audit.Event{
+			Actor:      &audit.Actor{Type: "anonymous", AuthMethod: "api_token"},
+			Action:     "auth.telegram_link.start",
+			Outcome:    "denied",
+			HTTPStatus: http.StatusUnauthorized,
+			Summary:    "Telegram link start rejected: invalid bot token",
+		})
 		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
 		return
 	}
@@ -130,6 +138,14 @@ func (h *Handler) StartTelegramLink(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok", "found": true, "sent": false})
 		return
 	}
+	audit.Log(c, h.S.DB, audit.Event{
+		Actor:      &audit.Actor{Type: "system", Username: "telegram-bot", Role: "service", AuthMethod: "api_token"},
+		Action:     "auth.telegram_link.start",
+		EntityType: "racer",
+		EntityID:   strconv.Itoa(racerID),
+		Summary:    "telegram bot emailed a sign-in link to racer #" + strconv.Itoa(racerID),
+		Metadata:   map[string]any{"found": true, "sent": true},
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "ok", "found": true, "sent": true})
 }
 
@@ -151,6 +167,12 @@ func (h *Handler) RequestRacerLink(c *gin.Context) {
 
 	racerID, _, found := h.lookupRacerByEmail(input.Email)
 	if !found {
+		audit.Log(c, h.S.DB, audit.Event{
+			Action:     "auth.racer.link_request",
+			EntityType: "racer",
+			Metadata:   map[string]any{"account_found": false},
+			Summary:    "racer sign-in link requested for unknown email",
+		})
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 		return
 	}
@@ -163,6 +185,13 @@ func (h *Handler) RequestRacerLink(c *gin.Context) {
 	if err := h.sendRacerLinkEmail(strings.TrimSpace(input.Email), racerLinkURL(c, token)); err != nil {
 		h.S.Log.Errorf("racer-identity", "RequestRacerLink: failed to send email: %v", err)
 	}
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     "auth.racer.link_request",
+		EntityType: "racer",
+		EntityID:   strconv.Itoa(racerID),
+		Metadata:   map[string]any{"account_found": true},
+		Summary:    "racer sign-in link requested for racer #" + strconv.Itoa(racerID),
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
@@ -206,6 +235,14 @@ func (h *Handler) VerifyRacerLink(c *gin.Context) {
 
 	racerID, chatID, ok := h.validRacerLinkToken(token)
 	if !ok {
+		audit.Log(c, h.S.DB, audit.Event{
+			Actor:      &audit.Actor{Type: "anonymous", AuthMethod: "password"},
+			Action:     "auth.racer.login.failure",
+			EntityType: "racer",
+			Outcome:    "denied",
+			HTTPStatus: http.StatusBadRequest,
+			Summary:    "racer link verification failed: invalid or expired token",
+		})
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "Invalid or expired link"})
 		return
 	}
@@ -234,6 +271,14 @@ func (h *Handler) VerifyRacerLink(c *gin.Context) {
 	}
 
 	h.S.Log.Infof("racer-identity", "Racer %d verified via link (chat linked: %t)", racerID, chatID != "")
+	audit.Log(c, h.S.DB, audit.Event{
+		Actor:      &audit.Actor{Type: "racer", ID: strconv.Itoa(racerID), Username: name, Role: "racer", AuthMethod: "password"},
+		Action:     "auth.racer.login.success",
+		EntityType: "racer",
+		EntityID:   strconv.Itoa(racerID),
+		Summary:    name + " signed in via emailed racer link",
+		Metadata:   map[string]any{"telegram_linked": chatID != ""},
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "ok", "racer_id": racerID, "racer_name": name})
 }
 
@@ -433,6 +478,13 @@ func (h *Handler) MeBuyUpgrade(c *gin.Context) {
 		return
 	}
 	id, _ := res.LastInsertId()
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     "upgrade.buy",
+		EntityType: "racer",
+		EntityID:   strconv.Itoa(racerID),
+		Summary:    actorLabel(audit.ActorFromContext(c)) + " bought upgrade #" + strconv.Itoa(req.UpgradeID),
+		Metadata:   map[string]any{"racer_id": racerID, "upgrade_id": req.UpgradeID, "season_id": req.SeasonID, "round": req.Round, "player_upgrade_id": id},
+	})
 	app.TrySend(h.S, h.S.GameMechanicsBroadcast, models.GameMechanicsUpdate{
 		Type: "upgrades", RacerID: racerID, Action: "bought",
 	})
@@ -482,6 +534,13 @@ func (h *Handler) MeToggleUpgrade(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"error": "Upgrade not found"})
 		return
 	}
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     "upgrade.toggle",
+		EntityType: "player_upgrade",
+		EntityID:   strconv.Itoa(req.ID),
+		Summary:    actorLabel(audit.ActorFromContext(c)) + " set player upgrade #" + strconv.Itoa(req.ID) + " equipped=" + strconv.FormatBool(req.Equipped),
+		Metadata:   map[string]any{"player_upgrade_id": req.ID, "equipped": req.Equipped, "racer_id": racerID},
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
@@ -505,6 +564,14 @@ func (h *Handler) MeLogout(c *gin.Context) {
 		h.S.RacerSessionsMu.Unlock()
 	}
 	clearRacerSessionCookie(c, h.S.SecureCookies)
+	actor := audit.ActorFromContext(c)
+	audit.Log(c, h.S.DB, audit.Event{
+		Actor:      &actor,
+		Action:     "auth.logout",
+		EntityType: "racer",
+		EntityID:   actor.ID,
+		Summary:    actorLabel(actor) + " signed out of racer session",
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 

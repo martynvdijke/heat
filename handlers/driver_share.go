@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"heat/audit"
 	"heat/models"
 )
 
@@ -40,6 +41,14 @@ func (h *Handler) GenerateDriverShareToken(c *gin.Context) {
 		return
 	}
 
+	actor := audit.ActorFromContext(c)
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     "driver_share.create",
+		EntityType: "racer",
+		EntityID:   strconv.Itoa(racerID),
+		Summary:    actorLabel(actor) + " generated a driver share link for racer #" + strconv.Itoa(racerID),
+		Metadata:   map[string]any{"racer_id": racerID},
+	})
 	c.JSON(http.StatusOK, models.DriverShare{RacerID: racerID, Token: token})
 }
 
@@ -112,5 +121,6 @@ func (h *Handler) DeleteDriverShareToken(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "driver_share.delete", "racer", strconv.Itoa(racerID), actorLabel(audit.ActorFromContext(c))+" revoked driver share link for racer #"+strconv.Itoa(racerID), map[string]any{"racer_id": racerID})
 	c.Status(http.StatusOK)
 }
