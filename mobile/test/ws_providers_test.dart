@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heat/models/ws_envelope.dart';
 import 'package:heat/providers/ws_providers.dart';
+import 'package:heat/services/ws_client.dart';
 
 void main() {
   test('hello snapshot populates racers, standings and race state', () {
@@ -57,5 +58,14 @@ void main() {
 
     expect(notifier.state.flag, 'yellow');
     expect(notifier.state.lastSeq, 6);
+  });
+
+  test('connection updates after dispose are ignored', () {
+    final notifier = LiveNotifier()..dispose();
+
+    expect(
+      () => notifier.setConnection(WsStatus.connected),
+      returnsNormally,
+    );
   });
 }

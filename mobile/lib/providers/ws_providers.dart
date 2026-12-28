@@ -45,6 +45,9 @@ class LiveNotifier extends StateNotifier<LiveState> {
   LiveNotifier() : super(const LiveState());
 
   void setConnection(WsStatus status) {
+    // Provider teardown can dispose this notifier before WsConnection closes
+    // its client, whose status callback still fires on disconnect.
+    if (!mounted) return;
     if (state.connection == status) return;
     state = state.copyWith(connection: status);
   }
