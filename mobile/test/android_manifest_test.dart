@@ -12,6 +12,20 @@ void main() {
     expect(manifest, contains('android.permission.INTERNET'));
   });
 
+  test('manifest allows legacy gallery writes only up to API 29', () {
+    expect(manifest, contains('android.permission.WRITE_EXTERNAL_STORAGE'));
+    expect(
+      manifest,
+      contains(
+        'android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"',
+      ),
+    );
+  });
+
+  test('manifest does not declare CAMERA (system camera intent is used)', () {
+    expect(manifest, isNot(contains('android.permission.CAMERA')));
+  });
+
   test('release manifest refuses cleartext HTTP', () {
     expect(manifest, contains('android:usesCleartextTraffic="false"'));
     expect(debugManifest, contains('android:usesCleartextTraffic="true"'));

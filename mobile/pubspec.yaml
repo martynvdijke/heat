@@ -12,6 +12,7 @@ dependencies:
   dio: ^5.7.0
   web_socket_channel: ^3.0.2
   image_picker: ^1.1.2
+  gal: ^3.0.2
   fl_chart: ^1.0.0
   wakelock_plus: ^1.2.8
   shared_preferences: ^2.3.3
