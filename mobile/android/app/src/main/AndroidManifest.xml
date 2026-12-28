@@ -3,6 +3,11 @@
     <!-- Android 13 and newer ask the user before an app may post a
          notification; the prompt is raised when push is enabled after login. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Saving camera captures to the shared gallery needs this only on
+         Android 9 and below (and for albums on Android 10); API 29+ can
+         insert media without it. Camera capture itself uses the system
+         camera intent, so no CAMERA permission is declared. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <application
         android:label="HEAT"
         android:name="${applicationName}"

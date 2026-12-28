@@ -35,6 +35,14 @@ class FakeApiClient extends ApiClient {
   Future<List<RacerStats>> Function()? onFetchRacerStatsList;
   Future<Map<String, dynamic>> Function(int id)? onFetchRacerStatsById;
   Future<List<RoundSnapshot>> Function(int seasonId)? onFetchRoundsForSeason;
+  Future<String?> Function(XFileLike file)? onUploadImage;
+  Future<Map<String, dynamic>> Function({
+    required String raceName,
+    required int seasonId,
+  })? onCreateRoundSnapshot;
+  Future<RoundSnapshot> Function(int id)? onFetchRoundSnapshot;
+  int uploadImageCalls = 0;
+  final List<String> uploadedImageNames = [];
   Future<bool> Function()? onCheckOidcEnabled;
   Future<Map<String, dynamic>> Function(String token)? onValidatePlayerToken;
 
@@ -131,6 +139,41 @@ class FakeApiClient extends ApiClient {
     final responder = onFetchRoundsForSeason;
     if (responder != null) return responder(seasonId);
     return const [];
+  }
+
+  @override
+  Future<String?> uploadImage(XFileLike file) async {
+    uploadImageCalls++;
+    uploadedImageNames.add(file.name);
+    final responder = onUploadImage;
+    if (responder != null) return responder(file);
+    return null;
+  }
+
+  @override
+  Future<Map<String, dynamic>> createRoundSnapshot({
+    required String raceName,
+    required int seasonId,
+  }) async {
+    final responder = onCreateRoundSnapshot;
+    if (responder != null) {
+      return responder(raceName: raceName, seasonId: seasonId);
+    }
+    return {'id': 1};
+  }
+
+  @override
+  Future<RoundSnapshot> fetchRoundSnapshot(int id) async {
+    final responder = onFetchRoundSnapshot;
+    if (responder != null) return responder(id);
+    return RoundSnapshot(
+      id: id,
+      seasonId: 1,
+      raceName: 'Test Round',
+      round: id,
+      status: 'draft',
+      scores: const [],
+    );
   }
 
   @override

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import '../theme/app_theme.dart';
 import '../providers/session_providers.dart';
+import '../providers/snapshot_providers.dart';
 import '../models/season.dart';
 import '../models/round_snapshot.dart';
 import '../services/api_client.dart';
@@ -51,12 +52,21 @@ class _SnapshotScreenState extends ConsumerState<SnapshotScreen> {
   }
 
   Future<void> _pick(ImageSource source) async {
-    final picker = ImagePicker();
-    final f = await picker.pickImage(source: source, maxWidth: 2048, maxHeight: 2048, imageQuality: 85);
+    final f = await ref.read(photoPickerProvider)(source);
     if (f == null || !mounted) return;
     final bytes = await f.readAsBytes();
     if (!mounted) return;
     setState(() { _photo = f; _preview = bytes; });
+    // Camera captures are kept in the device gallery as well; gallery picks
+    // already live there and must not be duplicated. Saving is best-effort
+    // and never blocks the preview or the upload.
+    if (source == ImageSource.camera) {
+      try {
+        await ref.read(galleryPhotoSaverProvider)(f.path);
+      } catch (_) {
+        // Ignore gallery-save failures (denied permission, unsupported format).
+      }
+    }
   }
 
   void _removePhoto() {
