@@ -27,6 +27,9 @@
                     <li class="nav-item" role="presentation">
                         <button class="nav-link" data-bs-toggle="tab" data-bs-target="#logs-pane" type="button" role="tab"><i class="fa-solid fa-list me-1"></i>Logs</button>
                     </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#audit-pane" type="button" role="tab" onclick="loadAuditLogs()"><i class="fa-solid fa-shield-halved me-1"></i>Audit</button>
+                    </li>
                 </ul>
                 <div class="tab-content">
                     <div class="tab-pane fade show active" id="notify-pane">
@@ -659,6 +662,81 @@
                                                 <i class="fa-solid fa-save me-1"></i> Save Settings
                                             </button>
                                             <span id="log-settings-status" class="small ms-2"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tab-pane fade" id="audit-pane">
+                        <div class="row">
+                            <div class="col-12">
+                                <div class="card">
+                                    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                        <span><i class="fa-solid fa-shield-halved me-2 text-danger"></i>Audit Log</span>
+                                        <button class="btn btn-sm btn-outline-secondary" onclick="loadAuditLogs()">
+                                            <i class="fa-solid fa-rotate me-1"></i> Refresh
+                                        </button>
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="row g-2 mb-3">
+                                            <div class="col-md-2">
+                                                <label class="form-label small fw-bold" for="audit-filter-actor">Actor</label>
+                                                <input class="form-control form-control-sm" id="audit-filter-actor" placeholder="username or id">
+                                            </div>
+                                            <div class="col-md-2">
+                                                <label class="form-label small fw-bold" for="audit-filter-action">Action</label>
+                                                <input class="form-control form-control-sm" id="audit-filter-action" placeholder="auth.login.success">
+                                            </div>
+                                            <div class="col-md-2">
+                                                <label class="form-label small fw-bold" for="audit-filter-entity">Entity type</label>
+                                                <input class="form-control form-control-sm" id="audit-filter-entity" placeholder="racer">
+                                            </div>
+                                            <div class="col-md-2">
+                                                <label class="form-label small fw-bold" for="audit-filter-ip">IP</label>
+                                                <input class="form-control form-control-sm" id="audit-filter-ip" placeholder="127.0.0.1">
+                                            </div>
+                                            <div class="col-md-2">
+                                                <label class="form-label small fw-bold" for="audit-filter-status">Status</label>
+                                                <select class="form-select form-select-sm" id="audit-filter-status">
+                                                    <option value="">All</option>
+                                                    <option value="success">success</option>
+                                                    <option value="failure">failure</option>
+                                                    <option value="denied">denied</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-2 d-flex align-items-end gap-2">
+                                                <button class="btn btn-sm btn-primary" onclick="applyAuditFilters()"><i class="fa-solid fa-filter me-1"></i>Apply</button>
+                                                <button class="btn btn-sm btn-outline-warning" onclick="clearAuditFilters()">Clear</button>
+                                            </div>
+                                        </div>
+                                        <div class="table-responsive">
+                                            <table class="table table-hover table-sm align-middle mb-0">
+                                                <thead>
+                                                    <tr>
+                                                        <th style="width:160px">Time (UTC)</th>
+                                                        <th style="width:140px">Actor</th>
+                                                        <th style="width:110px">IP</th>
+                                                        <th style="width:170px">Action</th>
+                                                        <th style="width:140px">Entity</th>
+                                                        <th>Summary</th>
+                                                        <th style="width:80px">Status</th>
+                                                        <th style="width:160px">Metadata</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody id="audit-list">
+                                                    <tr><td colspan="8" class="text-center text-muted py-4"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading audit log...</td></tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center mt-3">
+                                            <small class="text-muted" id="audit-total">0 entries</small>
+                                            <div>
+                                                <button class="btn btn-sm btn-outline-secondary me-1" id="audit-prev-btn" onclick="changeAuditPage(-1)" disabled><i class="fa-solid fa-chevron-left"></i> Previous</button>
+                                                <span class="small text-muted mx-2" id="audit-page-info">Page 1</span>
+                                                <button class="btn btn-sm btn-outline-secondary" id="audit-next-btn" onclick="changeAuditPage(1)" disabled>Next <i class="fa-solid fa-chevron-right"></i></button>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>

@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"heat/audit"
 	"heat/db"
 	"heat/models"
 	"heat/telegram"
@@ -76,6 +77,7 @@ func (h *Handler) SaveTelegramSettings(c *gin.Context) {
 		return
 	}
 	h.S.Log.Infof("telegram", "Telegram settings saved: enabled=%v chat=%q results=%v reminders=%v", s.Enabled, s.DefaultChatID, s.NotifyResults, s.NotifyNextRace)
+	h.auditEvent(c, "settings.telegram.update", "telegram_settings", "1", actorLabel(audit.ActorFromContext(c))+" updated Telegram settings", map[string]any{"enabled": s.Enabled, "notify_results": s.NotifyResults, "notify_next_race": s.NotifyNextRace, "has_bot_token": s.BotToken != ""})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
@@ -94,9 +96,11 @@ func (h *Handler) TestTelegram(c *gin.Context) {
 		return
 	}
 	if err := telegram.New(h.S).SendTest(s.BotToken, s.DefaultChatID, "🏁 <b>HEAT bot online</b> — all systems go!"); err != nil {
+		h.auditEvent(c, "telegram.test", "telegram_settings", "1", actorLabel(audit.ActorFromContext(c))+" Telegram test failed", map[string]any{"ok": false})
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	h.auditEvent(c, "telegram.test", "telegram_settings", "1", actorLabel(audit.ActorFromContext(c))+" sent a Telegram test message", map[string]any{"ok": true})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 

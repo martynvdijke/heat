@@ -1761,8 +1761,103 @@ document.body.addEventListener('htmx:afterOnLoad', (evt: any) => {
         loadRacerEmails();
         loadWLEDSettings();
         loadTelegramSettings();
+        loadAuditLogs();
     }
 });
+
+// ---- Audit log viewer -----------------------------------------------------
+let auditOffset = 0;
+const auditLimit = 50;
+
+function auditFilterParams(): URLSearchParams {
+    const params = new URLSearchParams();
+    const val = (id: string) => ((document.getElementById(id) as HTMLInputElement | null)?.value || '').trim();
+    const actor = val('audit-filter-actor');
+    const action = val('audit-filter-action');
+    const entity = val('audit-filter-entity');
+    const ip = val('audit-filter-ip');
+    const status = val('audit-filter-status');
+    if (actor) params.set('actor', actor);
+    if (action) params.set('action', action);
+    if (entity) params.set('entity_type', entity);
+    if (ip) params.set('ip', ip);
+    if (status) params.set('status', status);
+    params.set('limit', String(auditLimit));
+    params.set('offset', String(auditOffset));
+    return params;
+}
+
+async function loadAuditLogs(): Promise<void> {
+    const tbody = document.getElementById('audit-list');
+    if (!tbody) return;
+    try {
+        const res = await fetch('/api/admin/audit?' + auditFilterParams().toString());
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        const entries = Array.isArray(data.entries) ? data.entries : [];
+        tbody.innerHTML = '';
+        if (entries.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">No audit entries match these filters.</td></tr>';
+        }
+        for (const e of entries) {
+            const tr = document.createElement('tr');
+            const cells = [
+                String(e.created_at || '').replace('T', ' ').replace('Z', ''),
+                (e.actor_type ? e.actor_type + ': ' : '') + (e.actor_username || e.actor_id || ''),
+                e.ip || '',
+                e.action || '',
+                e.entity_type ? e.entity_type + (e.entity_id ? ' #' + e.entity_id : '') : '',
+                e.summary || '',
+                e.outcome || '',
+                e.metadata || '',
+            ];
+            cells.forEach((text, i) => {
+                const td = document.createElement('td');
+                td.textContent = text;
+                if (i === 7) td.className = 'small text-muted text-break';
+                if (i === 6) {
+                    const badge = document.createElement('span');
+                    badge.className = 'badge ' + (e.outcome === 'success' ? 'bg-success' : e.outcome === 'denied' ? 'bg-warning text-dark' : 'bg-danger');
+                    badge.textContent = text || 'unknown';
+                    td.appendChild(badge);
+                }
+                tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+        }
+        const total = Number(data.total || 0);
+        const totalEl = document.getElementById('audit-total');
+        if (totalEl) totalEl.textContent = total + ' entries';
+        const page = Math.floor(auditOffset / auditLimit) + 1;
+        const pageInfo = document.getElementById('audit-page-info');
+        if (pageInfo) pageInfo.textContent = 'Page ' + page;
+        const prev = document.getElementById('audit-prev-btn') as HTMLButtonElement | null;
+        const next = document.getElementById('audit-next-btn') as HTMLButtonElement | null;
+        if (prev) prev.disabled = auditOffset <= 0;
+        if (next) next.disabled = auditOffset + auditLimit >= total;
+    } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-danger py-4">Failed to load audit log.</td></tr>';
+    }
+}
+
+function applyAuditFilters(): void {
+    auditOffset = 0;
+    loadAuditLogs();
+}
+
+function clearAuditFilters(): void {
+    ['audit-filter-actor', 'audit-filter-action', 'audit-filter-entity', 'audit-filter-ip', 'audit-filter-status'].forEach(id => {
+        const el = document.getElementById(id) as HTMLInputElement | null;
+        if (el) el.value = '';
+    });
+    auditOffset = 0;
+    loadAuditLogs();
+}
+
+function changeAuditPage(delta: number): void {
+    auditOffset = Math.max(0, auditOffset + delta * auditLimit);
+    loadAuditLogs();
+}
 
 let editingRoundId: number | null = null;
 let editingRoundStatus: string = '';
@@ -2389,4 +2484,8 @@ if (document.readyState === 'loading') {
 (window as any).loadTeams = loadTeams;
 (window as any).renderRacerList = renderRacerList;
 (window as any).renderTrackList = renderTrackList;
+(window as any).loadAuditLogs = loadAuditLogs;
+(window as any).applyAuditFilters = applyAuditFilters;
+(window as any).clearAuditFilters = clearAuditFilters;
+(window as any).changeAuditPage = changeAuditPage;
 init();

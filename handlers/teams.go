@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"heat/audit"
 	"heat/ent"
 	"heat/ent/racer"
 	"heat/ent/team"
@@ -50,15 +51,30 @@ func (h *Handler) SaveTeam(c *gin.Context) {
 	}
 
 	var err error
+	action := "team.update"
 	if team.ID == 0 {
-		_, err = h.S.Ent.Team.Create().SetName(team.Name).SetColor(team.Color).Save(c.Request.Context())
+		created, err := h.S.Ent.Team.Create().SetName(team.Name).SetColor(team.Color).Save(c.Request.Context())
+		if err != nil {
+			internalError(c, err)
+			return
+		}
+		team.ID = created.ID
+		action = "team.create"
 	} else {
 		err = h.S.Ent.Team.UpdateOneID(team.ID).SetName(team.Name).SetColor(team.Color).Exec(c.Request.Context())
+		if err != nil {
+			internalError(c, err)
+			return
+		}
 	}
-	if err != nil {
-		internalError(c, err)
-		return
-	}
+	actor := audit.ActorFromContext(c)
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     action,
+		EntityType: "team",
+		EntityID:   strconv.Itoa(team.ID),
+		Summary:    actorLabel(actor) + " saved team #" + strconv.Itoa(team.ID) + " (" + team.Name + ")",
+		Metadata:   map[string]any{"name": team.Name, "color": team.Color},
+	})
 	c.Status(http.StatusOK)
 }
 
@@ -71,6 +87,13 @@ func (h *Handler) DeleteTeam(c *gin.Context) {
 	}
 	h.S.Ent.Racer.Update().Where(racer.TeamID(id)).SetTeamID(0).Exec(c.Request.Context())
 	h.S.Ent.Team.DeleteOneID(id).Exec(c.Request.Context())
+	actor := audit.ActorFromContext(c)
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     "team.delete",
+		EntityType: "team",
+		EntityID:   strconv.Itoa(id),
+		Summary:    actorLabel(actor) + " deleted team #" + strconv.Itoa(id),
+	})
 	c.Status(http.StatusOK)
 }
 
@@ -199,6 +222,14 @@ func (h *Handler) AssignTeam(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	actor := audit.ActorFromContext(c)
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     "team.assign",
+		EntityType: "racer",
+		EntityID:   strconv.Itoa(req.RacerID),
+		Summary:    actorLabel(actor) + " assigned racer #" + strconv.Itoa(req.RacerID) + " to team #" + strconv.Itoa(req.TeamID),
+		Metadata:   map[string]any{"racer_id": req.RacerID, "team_id": req.TeamID},
+	})
 	h.S.BroadcastRacers()
 	c.Status(http.StatusOK)
 }

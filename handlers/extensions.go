@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"heat/audit"
 	"heat/ent/track"
 	"heat/models"
 )
@@ -122,6 +123,7 @@ func (h *Handler) CreateExtension(c *gin.Context) {
 		return
 	}
 	id, _ := res.LastInsertId()
+	h.auditEvent(c, "extension.create", "extension", strconv.FormatInt(id, 10), actorLabel(audit.ActorFromContext(c))+" created extension #"+strconv.FormatInt(id, 10)+" ("+input.Name+")", map[string]any{"name": input.Name, "is_base": input.IsBase})
 	c.JSON(http.StatusOK, gin.H{"id": id})
 }
 
@@ -153,6 +155,7 @@ func (h *Handler) UpdateExtension(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "extension.update", "extension", strconv.Itoa(input.ID), actorLabel(audit.ActorFromContext(c))+" updated extension #"+strconv.Itoa(input.ID)+" ("+input.Name+")", map[string]any{"name": input.Name, "is_base": input.IsBase})
 	c.Status(http.StatusOK)
 }
 
@@ -186,6 +189,7 @@ func (h *Handler) DeleteExtension(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "extension.delete", "extension", strconv.Itoa(id), actorLabel(audit.ActorFromContext(c))+" deleted extension #"+strconv.Itoa(id), map[string]any{"extension_id": id})
 	c.Status(http.StatusOK)
 }
 
@@ -367,6 +371,7 @@ func (h *Handler) CreateModule(c *gin.Context) {
 		return
 	}
 	id, _ := res.LastInsertId()
+	h.auditEvent(c, "module.create", "module", strconv.FormatInt(id, 10), actorLabel(audit.ActorFromContext(c))+" created module #"+strconv.FormatInt(id, 10)+" ("+input.Name+")", map[string]any{"name": input.Name, "extension_id": input.ExtensionID})
 	c.JSON(http.StatusOK, gin.H{"id": id})
 }
 
@@ -398,6 +403,7 @@ func (h *Handler) UpdateModule(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "module.update", "module", strconv.Itoa(input.ID), actorLabel(audit.ActorFromContext(c))+" updated module #"+strconv.Itoa(input.ID)+" ("+input.Name+")", map[string]any{"name": input.Name, "extension_id": input.ExtensionID})
 	c.Status(http.StatusOK)
 }
 
@@ -422,6 +428,7 @@ func (h *Handler) DeleteModule(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "module.delete", "module", strconv.Itoa(id), actorLabel(audit.ActorFromContext(c))+" deleted module #"+strconv.Itoa(id), map[string]any{"module_id": id})
 	c.Status(http.StatusOK)
 }
 
@@ -470,6 +477,7 @@ func (h *Handler) AssignContentExtension(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "content.extension.assign", input.ContentType, input.ContentID, actorLabel(audit.ActorFromContext(c))+" assigned "+input.ContentType+" "+input.ContentID+" to extension #"+strconv.Itoa(input.ExtensionID), map[string]any{"content_type": input.ContentType, "content_id": input.ContentID, "extension_id": input.ExtensionID})
 	c.Status(http.StatusOK)
 }
 
@@ -588,5 +596,6 @@ func (h *Handler) SetOwnedExtensions(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "extensions.owned.set", "owned_extensions", "", actorLabel(audit.ActorFromContext(c))+" updated owned extensions", map[string]any{"owned_ids": input.OwnedIDs})
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }

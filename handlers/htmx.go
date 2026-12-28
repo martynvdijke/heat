@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"heat/audit"
 	"heat/models"
 )
 
@@ -174,13 +175,18 @@ func (h *Handler) HtmxRacersSave(c *gin.Context) {
 	}
 
 	id, _ := strconv.Atoi(idStr)
+	action := "racer.update"
 	if id == 0 {
-		_, err := h.S.DB.Exec("INSERT INTO racers (name, profile_picture, car_color, car_name, points, rank, position) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		res, err := h.S.DB.Exec("INSERT INTO racers (name, profile_picture, car_color, car_name, points, rank, position) VALUES (?, ?, ?, ?, ?, ?, ?)",
 			name, profilePicture, carColor, carName, points, rank, position)
 		if err != nil {
 			internalError(c, err)
 			return
 		}
+		if nid, _ := res.LastInsertId(); nid > 0 {
+			id = int(nid)
+		}
+		action = "racer.create"
 	} else {
 		_, err := h.S.DB.Exec("UPDATE racers SET name=?, profile_picture=?, car_color=?, car_name=?, points=?, rank=?, position=? WHERE id=?",
 			name, profilePicture, carColor, carName, points, rank, position, id)
@@ -189,6 +195,7 @@ func (h *Handler) HtmxRacersSave(c *gin.Context) {
 			return
 		}
 	}
+	h.auditEvent(c, action, "racer", strconv.Itoa(id), actorLabel(audit.ActorFromContext(c))+" saved racer #"+strconv.Itoa(id)+" ("+name+")", map[string]any{"name": name, "car_name": carName, "points": points, "rank": rank})
 	h.S.BroadcastRacers()
 	c.Header("HX-Trigger", `{"closeRacerModal":true}`)
 	h.HtmxRacersTable(c)
@@ -212,6 +219,7 @@ func (h *Handler) HtmxRacersDelete(c *gin.Context) {
 		}
 	}
 	h.S.RacerSessionsMu.Unlock()
+	h.auditEvent(c, "racer.delete", "racer", strconv.Itoa(id), actorLabel(audit.ActorFromContext(c))+" deleted racer #"+strconv.Itoa(id), map[string]any{"racer_id": id})
 	h.S.BroadcastRacers()
 	h.HtmxRacersTable(c)
 }
@@ -229,6 +237,7 @@ func (h *Handler) HtmxRacersGenerateShare(c *gin.Context) {
 		h.S.DB.QueryRow("SELECT hex(randomblob(16))").Scan(&token)
 		h.S.DB.Exec("INSERT INTO driver_shares (racer_id, token) VALUES (?, ?)", id, token)
 	}
+	h.auditEvent(c, "driver_share.create", "racer", strconv.Itoa(id), actorLabel(audit.ActorFromContext(c))+" generated a driver share link for racer #"+strconv.Itoa(id), map[string]any{"racer_id": id})
 	h.HtmxRacersTable(c)
 }
 
@@ -393,6 +402,7 @@ func (h *Handler) HtmxTracksSave(c *gin.Context) {
 		return
 	}
 
+	h.auditEvent(c, "track.save", "track", id, actorLabel(audit.ActorFromContext(c))+" saved track "+id+" ("+name+")", map[string]any{"name": name, "country": country, "extension_id": extensionID, "module_id": moduleID})
 	c.Header("HX-Trigger", `{"closeTrackModal":true}`)
 	h.HtmxTracksTable(c)
 }
@@ -404,6 +414,7 @@ func (h *Handler) HtmxTracksDelete(c *gin.Context) {
 		return
 	}
 	h.S.DB.Exec("DELETE FROM tracks WHERE id = ?", id)
+	h.auditEvent(c, "track.delete", "track", id, actorLabel(audit.ActorFromContext(c))+" deleted track "+id, map[string]any{"track_id": id})
 	h.HtmxTracksTable(c)
 }
 
@@ -489,12 +500,17 @@ func (h *Handler) HtmxQuotesSave(c *gin.Context) {
 	}
 
 	id, _ := strconv.Atoi(idStr)
+	action := "quote.update"
 	if id == 0 {
-		_, err := h.S.DB.Exec("INSERT INTO quotes (text, author) VALUES (?, ?)", text, author)
+		res, err := h.S.DB.Exec("INSERT INTO quotes (text, author) VALUES (?, ?)", text, author)
 		if err != nil {
 			internalError(c, err)
 			return
 		}
+		if nid, _ := res.LastInsertId(); nid > 0 {
+			id = int(nid)
+		}
+		action = "quote.create"
 	} else {
 		_, err := h.S.DB.Exec("UPDATE quotes SET text=?, author=? WHERE id=?", text, author, id)
 		if err != nil {
@@ -502,7 +518,7 @@ func (h *Handler) HtmxQuotesSave(c *gin.Context) {
 			return
 		}
 	}
-
+	h.auditEvent(c, action, "quote", strconv.Itoa(id), actorLabel(audit.ActorFromContext(c))+" saved quote #"+strconv.Itoa(id)+" by "+author, map[string]any{"author": author, "text": text})
 	c.Header("HX-Trigger", `{"closeQuoteModal":true}`)
 	h.HtmxQuotesTable(c)
 }
@@ -515,6 +531,7 @@ func (h *Handler) HtmxQuotesDelete(c *gin.Context) {
 		return
 	}
 	h.S.DB.Exec("DELETE FROM quotes WHERE id=?", id)
+	h.auditEvent(c, "quote.delete", "quote", strconv.Itoa(id), actorLabel(audit.ActorFromContext(c))+" deleted quote #"+strconv.Itoa(id), map[string]any{"quote_id": id})
 	h.HtmxQuotesTable(c)
 }
 
@@ -583,6 +600,7 @@ func (h *Handler) HtmxSeasonsCreate(c *gin.Context) {
 		}
 	}
 
+	h.auditEvent(c, "season.create", "season", strconv.FormatInt(id, 10), actorLabel(audit.ActorFromContext(c))+" created season #"+strconv.FormatInt(id, 10)+" ("+name+")", map[string]any{"name": name})
 	h.HtmxSeasonsTable(c)
 }
 
@@ -597,6 +615,7 @@ func (h *Handler) HtmxSeasonsArchive(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "season.archive", "season", idStr, actorLabel(audit.ActorFromContext(c))+" archived season #"+idStr, map[string]any{"season_id": idStr})
 	h.HtmxSeasonsTable(c)
 }
 
@@ -609,6 +628,7 @@ func (h *Handler) HtmxSeasonsDelete(c *gin.Context) {
 	h.S.DB.Exec("DELETE FROM round_snapshot_scores WHERE snapshot_id IN (SELECT id FROM round_snapshots WHERE season_id = ?)", idStr)
 	h.S.DB.Exec("DELETE FROM round_snapshots WHERE season_id = ?", idStr)
 	h.S.DB.Exec("DELETE FROM seasons WHERE id = ?", idStr)
+	h.auditEvent(c, "season.delete", "season", idStr, actorLabel(audit.ActorFromContext(c))+" deleted season #"+idStr, map[string]any{"season_id": idStr})
 	h.HtmxSeasonsTable(c)
 }
 
@@ -699,12 +719,17 @@ func (h *Handler) HtmxTeamsSave(c *gin.Context) {
 	}
 
 	id, _ := strconv.Atoi(idStr)
+	action := "team.update"
 	if id == 0 {
-		_, err := h.S.DB.Exec("INSERT INTO teams (name, color) VALUES (?, ?)", name, color)
+		res, err := h.S.DB.Exec("INSERT INTO teams (name, color) VALUES (?, ?)", name, color)
 		if err != nil {
 			internalError(c, err)
 			return
 		}
+		if nid, _ := res.LastInsertId(); nid > 0 {
+			id = int(nid)
+		}
+		action = "team.create"
 	} else {
 		_, err := h.S.DB.Exec("UPDATE teams SET name=?, color=? WHERE id=?", name, color, id)
 		if err != nil {
@@ -712,7 +737,7 @@ func (h *Handler) HtmxTeamsSave(c *gin.Context) {
 			return
 		}
 	}
-
+	h.auditEvent(c, action, "team", strconv.Itoa(id), actorLabel(audit.ActorFromContext(c))+" saved team #"+strconv.Itoa(id)+" ("+name+")", map[string]any{"name": name, "color": color})
 	c.Header("HX-Trigger", `{"closeTeamModal":true}`)
 	h.HtmxTeamsTable(c)
 }
@@ -726,6 +751,7 @@ func (h *Handler) HtmxTeamsDelete(c *gin.Context) {
 	}
 	h.S.DB.Exec("UPDATE racers SET team_id = 0 WHERE team_id = ?", id)
 	h.S.DB.Exec("DELETE FROM teams WHERE id = ?", id)
+	h.auditEvent(c, "team.delete", "team", strconv.Itoa(id), actorLabel(audit.ActorFromContext(c))+" deleted team #"+strconv.Itoa(id), map[string]any{"team_id": id})
 	h.HtmxTeamsTable(c)
 }
 

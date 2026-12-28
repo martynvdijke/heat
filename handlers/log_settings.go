@@ -2,8 +2,11 @@ package handlers
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
+
+	"heat/audit"
 )
 
 type logSettingInput struct {
@@ -105,5 +108,16 @@ func (h *Handler) SaveLogSettings(c *gin.Context) {
 		h.S.Log.RefreshSettings()
 	}
 
+	modules := make([]string, 0, len(inputs))
+	for _, in := range inputs {
+		modules = append(modules, in.Module+"="+in.Level)
+	}
+	actor := audit.ActorFromContext(c)
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     "settings.log.update",
+		EntityType: "log_settings",
+		Summary:    actorLabel(actor) + " updated log settings: " + strings.Join(modules, ", "),
+		Metadata:   map[string]any{"settings": modules},
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }

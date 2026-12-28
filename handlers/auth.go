@@ -8,12 +8,14 @@ import (
 	"encoding/hex"
 	"log"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
 
 	"heat/app"
+	"heat/audit"
 	"heat/models"
 )
 
@@ -55,12 +57,27 @@ func (h *Handler) HandleLogin(c *gin.Context) {
 	h.S.DB.QueryRow("SELECT COUNT(*) FROM admin_users").Scan(&count)
 
 	if input.Setup && count > 0 {
+		audit.Log(c, h.S.DB, audit.Event{
+			Actor:      &audit.Actor{Type: "anonymous", AuthMethod: "password"},
+			Action:     "auth.setup.denied",
+			EntityType: "user",
+			Summary:    "setup attempt rejected: an admin already exists",
+			Outcome:    "denied",
+			HTTPStatus: http.StatusForbidden,
+		})
 		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "Setup already completed"})
 		return
 	}
 
 	if count == 0 {
 		if len(input.Password) < 8 {
+			audit.Log(c, h.S.DB, audit.Event{
+				Actor:      &audit.Actor{Type: "anonymous", Username: input.Username, AuthMethod: "password"},
+				Action:     "auth.setup.failure",
+				Summary:    "initial admin setup rejected: password too short",
+				Outcome:    "failure",
+				HTTPStatus: http.StatusBadRequest,
+			})
 			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "Password must be at least 8 characters"})
 			return
 		}
@@ -76,6 +93,14 @@ func (h *Handler) HandleLogin(c *gin.Context) {
 		ttl := h.S.EffectiveSessionTTL()
 		h.S.PutSession(sessionID, app.SessionInfo{Expiry: time.Now().Add(ttl).Unix(), IP: c.ClientIP(), AdminUserID: int(userID)})
 		setSessionCookie(c, sessionID, h.S.SecureCookies, ttl)
+		audit.Log(c, h.S.DB, audit.Event{
+			Actor:      &audit.Actor{Type: "admin", ID: strconv.FormatInt(userID, 10), Username: input.Username, Role: "admin", AuthMethod: "password"},
+			Action:     "auth.setup.success",
+			EntityType: "user",
+			EntityID:   strconv.FormatInt(userID, 10),
+			Summary:    "initial admin account created: " + input.Username,
+			Metadata:   map[string]any{"username": input.Username},
+		})
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 		return
 	}
@@ -84,6 +109,14 @@ func (h *Handler) HandleLogin(c *gin.Context) {
 	err := h.S.DB.QueryRow("SELECT id, username, password FROM admin_users WHERE username = ?", input.Username).Scan(&user.ID, &user.Username, &user.Password)
 	if err != nil {
 		if err == sql.ErrNoRows {
+			audit.Log(c, h.S.DB, audit.Event{
+				Actor:      &audit.Actor{Type: "anonymous", Username: input.Username, AuthMethod: "password"},
+				Action:     "auth.login.failure",
+				EntityType: "user",
+				Summary:    "failed admin login for username " + input.Username + " (unknown user)",
+				Outcome:    "denied",
+				HTTPStatus: http.StatusUnauthorized,
+			})
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Invalid credentials"})
 			return
 		}
@@ -93,6 +126,15 @@ func (h *Handler) HandleLogin(c *gin.Context) {
 
 	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(input.Password)); err != nil {
 		if !checkLegacyPassword(user.Password, input.Password) {
+			audit.Log(c, h.S.DB, audit.Event{
+				Actor:      &audit.Actor{Type: "anonymous", ID: strconv.Itoa(user.ID), Username: input.Username, AuthMethod: "password"},
+				Action:     "auth.login.failure",
+				EntityType: "user",
+				EntityID:   strconv.Itoa(user.ID),
+				Summary:    "failed admin login for username " + input.Username + " (wrong password)",
+				Outcome:    "denied",
+				HTTPStatus: http.StatusUnauthorized,
+			})
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Invalid credentials"})
 			return
 		}
@@ -103,6 +145,14 @@ func (h *Handler) HandleLogin(c *gin.Context) {
 	ttl := h.S.EffectiveSessionTTL()
 	h.S.PutSession(sessionID, app.SessionInfo{Expiry: time.Now().Add(ttl).Unix(), IP: c.ClientIP(), AdminUserID: user.ID})
 	setSessionCookie(c, sessionID, h.S.SecureCookies, ttl)
+	audit.Log(c, h.S.DB, audit.Event{
+		Actor:      &audit.Actor{Type: "admin", ID: strconv.Itoa(user.ID), Username: user.Username, Role: "admin", AuthMethod: "password"},
+		Action:     "auth.login.success",
+		EntityType: "user",
+		EntityID:   strconv.Itoa(user.ID),
+		Summary:    user.Username + " signed in",
+		Metadata:   map[string]any{"username": user.Username},
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
@@ -114,12 +164,31 @@ func (h *Handler) HandleLogin(c *gin.Context) {
 // @Security cookieAuth
 // @Router /api/logout [post]
 func (h *Handler) HandleLogout(c *gin.Context) {
+	actor := audit.ActorFromContext(c)
 	cookie, err := c.Request.Cookie("session")
 	if err == nil {
 		h.S.DeleteSession(cookie.Value)
 	}
 	c.SetCookie("session", "", -1, "/", "", h.S.SecureCookies, true)
+	audit.Log(c, h.S.DB, audit.Event{
+		Actor:      &actor,
+		Action:     "auth.logout",
+		EntityType: "user",
+		EntityID:   actor.ID,
+		Summary:    actorLabel(actor) + " signed out",
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
+}
+
+// actorLabel returns a readable identifier for summaries.
+func actorLabel(a audit.Actor) string {
+	if a.Username != "" {
+		return a.Username
+	}
+	if a.ID != "" {
+		return a.Type + " #" + a.ID
+	}
+	return "anonymous"
 }
 
 func generateSessionID() string {

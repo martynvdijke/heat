@@ -22,6 +22,7 @@ import (
 	"golang.org/x/time/rate"
 
 	"heat/app"
+	"heat/audit"
 )
 
 // Device Pairing v1 (6-character code) constants.
@@ -382,6 +383,12 @@ func (h *Handler) StartDeviceAuth(c *gin.Context) {
 			VALUES (?, ?, ?, ?, ?, ?)`,
 			deviceHash, userHash, deviceName, ip, now, now+deviceCodeTTLSeconds)
 		if err == nil {
+			audit.Log(c, h.S.DB, audit.Event{
+				Action:     "auth.device.start",
+				EntityType: "device_authorization",
+				Summary:    "device pairing started (" + deviceName + ")",
+				Metadata:   map[string]any{"device_name": deviceName},
+			})
 			c.JSON(http.StatusOK, gin.H{
 				"device_code":               deviceCode,
 				"user_code":                 userCode,
@@ -922,6 +929,12 @@ func (h *Handler) ApproveDeviceAuth(c *gin.Context) {
 	}
 	if n, _ := res.RowsAffected(); n == 1 {
 		h.clearDeviceApproveFailures(key)
+		audit.Log(c, h.S.DB, audit.Event{
+			Action:     "auth.device.approve",
+			EntityType: "device_authorization",
+			Summary:    actorLabel(audit.ActorFromContext(c)) + " approved a device pairing request",
+			Metadata:   map[string]any{"approver_type": approver.Type, "approver_id": approver.ID},
+		})
 		c.Redirect(http.StatusSeeOther, "/auth/device?code="+url.QueryEscape(code)+"&status=approved")
 		return
 	}
@@ -1010,6 +1023,12 @@ func (h *Handler) DenyDeviceAuth(c *gin.Context) {
 		return
 	}
 	if n, _ := res.RowsAffected(); n == 1 {
+		audit.Log(c, h.S.DB, audit.Event{
+			Action:     "auth.device.deny",
+			EntityType: "device_authorization",
+			Summary:    actorLabel(audit.ActorFromContext(c)) + " denied a device pairing request",
+			Metadata:   map[string]any{"approver_type": approver.Type, "approver_id": approver.ID},
+		})
 		c.Redirect(http.StatusSeeOther, "/auth/device?code="+url.QueryEscape(code)+"&status=denied")
 		return
 	}

@@ -53,6 +53,7 @@ import (
 	_ "heat/docs"
 
 	"heat/app"
+	"heat/audit"
 	"heat/db"
 	"heat/ent"
 	"heat/handlers"
@@ -348,6 +349,11 @@ func main() {
 	}()
 
 	r := gin.New()
+	// Default to trusting no proxy headers; set TRUSTED_PROXIES (comma-separated
+	// IPs/CIDRs) when deployed behind a reverse proxy the operator controls.
+	if err := r.SetTrustedProxies(audit.TrustedProxiesFromEnv()); err != nil {
+		log.Printf("Warning: invalid TRUSTED_PROXIES: %v", err)
+	}
 	r.MaxMultipartMemory = 32 << 20
 	r.Use(gin.Logger(), gin.Recovery())
 	r.Use(otelgin.Middleware("heat"))
@@ -357,6 +363,7 @@ func main() {
 	r.Use(gzip.Gzip(gzip.DefaultCompression, gzip.WithExcludedPaths([]string{"/ws"})))
 	r.Use(middleware.RequestIDMiddleware())
 	r.Use(middleware.SecurityHeaders())
+	r.Use(middleware.AuditMiddleware(server))
 
 	r.Use(metricsMiddleware())
 
@@ -599,6 +606,7 @@ func main() {
 		admin.GET("/admin/logs/modules", h.GetLogModules)
 		admin.GET("/admin/log-settings", h.GetLogSettings)
 		admin.POST("/admin/log-settings", h.SaveLogSettings)
+		admin.GET("/admin/audit", h.GetAuditLogs)
 	}
 
 	r.GET("/api/uploads", h.GetUploads)

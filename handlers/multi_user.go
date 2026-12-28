@@ -7,10 +7,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
 	"heat/app"
+	"heat/audit"
 	"heat/models"
 )
 
@@ -35,6 +37,15 @@ func (h *Handler) PlayerLogin(c *gin.Context) {
 	var name string
 	err := h.S.DB.QueryRow("SELECT name FROM racers WHERE id = ?", req.RacerID).Scan(&name)
 	if err == sql.ErrNoRows {
+		audit.Log(c, h.S.DB, audit.Event{
+			Actor:      &audit.Actor{Type: "anonymous", AuthMethod: "bearer"},
+			Action:     "auth.player.login.failure",
+			EntityType: "racer",
+			EntityID:   strconv.Itoa(req.RacerID),
+			Outcome:    "denied",
+			HTTPStatus: http.StatusNotFound,
+			Summary:    "player login failed: racer #" + strconv.Itoa(req.RacerID) + " not found",
+		})
 		c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"error": "Racer not found"})
 		return
 	}
@@ -51,6 +62,14 @@ func (h *Handler) PlayerLogin(c *gin.Context) {
 		return
 	}
 
+	audit.Log(c, h.S.DB, audit.Event{
+		Actor:      &audit.Actor{Type: "racer", ID: strconv.Itoa(req.RacerID), Username: name, Role: "racer", AuthMethod: "password"},
+		Action:     "auth.player.login.success",
+		EntityType: "racer",
+		EntityID:   strconv.Itoa(req.RacerID),
+		Summary:    name + " started a player device session" + deviceLabel(req.DeviceName),
+		Metadata:   map[string]any{"racer_id": req.RacerID, "device_name": req.DeviceName},
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"token":      token,
 		"racer_id":   req.RacerID,
@@ -64,7 +83,18 @@ func (h *Handler) PlayerLogout(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "Missing player token"})
 		return
 	}
+	var racerID int
+	var racerName string
+	h.S.DB.QueryRow("SELECT ps.racer_id, COALESCE(r.name,'') FROM player_sessions ps LEFT JOIN racers r ON r.id = ps.racer_id WHERE ps.token = ?", token).Scan(&racerID, &racerName)
 	h.S.DB.Exec("DELETE FROM player_sessions WHERE token = ?", token)
+	audit.Log(c, h.S.DB, audit.Event{
+		Actor:      &audit.Actor{Type: "racer", ID: strconv.Itoa(racerID), Username: racerName, Role: "racer", AuthMethod: "bearer"},
+		Action:     "auth.player.logout",
+		EntityType: "racer",
+		EntityID:   strconv.Itoa(racerID),
+		Summary:    racerName + " signed out of player device session",
+		Metadata:   map[string]any{"racer_id": racerID},
+	})
 	c.Status(http.StatusOK)
 }
 
@@ -141,7 +171,10 @@ func (h *Handler) DeletePlayerSession(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "Invalid session ID"})
 		return
 	}
+	var racerID int
+	h.S.DB.QueryRow("SELECT racer_id FROM player_sessions WHERE id = ?", id).Scan(&racerID)
 	h.S.DB.Exec("DELETE FROM player_sessions WHERE id = ?", id)
+	h.auditEvent(c, "player_session.delete", "player_session", strconv.Itoa(id), actorLabel(audit.ActorFromContext(c))+" revoked player session #"+strconv.Itoa(id), map[string]any{"player_session_id": id, "racer_id": racerID})
 	c.Status(http.StatusOK)
 }
 
@@ -181,7 +214,14 @@ func (h *Handler) PlayerReportGear(c *gin.Context) {
 		Gear: req.Gear, Stress: req.Stress,
 	}
 	h.S.BroadcastSelfService(action)
-
+	audit.Log(c, h.S.DB, audit.Event{
+		Actor:      &audit.Actor{Type: "racer", ID: strconv.Itoa(racerID), Username: h.racerName(racerID), Role: "racer", AuthMethod: "bearer"},
+		Action:     "player.gear_report",
+		EntityType: "racer",
+		EntityID:   strconv.Itoa(racerID),
+		Summary:    h.racerName(racerID) + " reported gear " + strconv.Itoa(req.Gear) + " on lap " + strconv.Itoa(req.Lap),
+		Metadata:   map[string]any{"racer_id": racerID, "lap": req.Lap, "gear": req.Gear, "stress": req.Stress},
+	})
 	c.Status(http.StatusOK)
 }
 
@@ -215,6 +255,14 @@ func (h *Handler) PlayerReportHeat(c *gin.Context) {
 			d, _ := json.Marshal(map[string]any{"count": req.Count, "location": req.Location})
 			return d
 		}(),
+	})
+	audit.Log(c, h.S.DB, audit.Event{
+		Actor:      &audit.Actor{Type: "racer", ID: strconv.Itoa(racerID), Username: h.racerName(racerID), Role: "racer", AuthMethod: "bearer"},
+		Action:     "player.heat_report",
+		EntityType: "racer",
+		EntityID:   strconv.Itoa(racerID),
+		Summary:    h.racerName(racerID) + " reported " + strconv.Itoa(req.Count) + " " + req.CardType + " card(s) -> " + req.Location,
+		Metadata:   map[string]any{"racer_id": racerID, "card_type": req.CardType, "location": req.Location, "count": req.Count},
 	})
 
 	c.Status(http.StatusOK)
@@ -251,7 +299,14 @@ func (h *Handler) PlayerReportTurbo(c *gin.Context) {
 		Type: "turbo", RacerID: racerID, Lap: req.Lap, TurboUsed: true,
 	}
 	h.S.BroadcastSelfService(action)
-
+	audit.Log(c, h.S.DB, audit.Event{
+		Actor:      &audit.Actor{Type: "racer", ID: strconv.Itoa(racerID), Username: h.racerName(racerID), Role: "racer", AuthMethod: "bearer"},
+		Action:     "player.turbo_report",
+		EntityType: "racer",
+		EntityID:   strconv.Itoa(racerID),
+		Summary:    h.racerName(racerID) + " reported turbo on lap " + strconv.Itoa(req.Lap),
+		Metadata:   map[string]any{"racer_id": racerID, "lap": req.Lap, "race_id": raceID},
+	})
 	c.Status(http.StatusOK)
 }
 
@@ -334,4 +389,12 @@ func (h *Handler) GetSpectatorState(c *gin.Context) {
 		"race":    raceInfo,
 		"weather": weather,
 	})
+}
+
+func deviceLabel(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return ""
+	}
+	return " (" + name + ")"
 }

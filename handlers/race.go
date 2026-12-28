@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"heat/audit"
 	"heat/db"
 	"heat/middleware"
 	"heat/models"
@@ -67,6 +68,13 @@ func (h *Handler) UpdateRaceInfo(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	actor := audit.ActorFromContext(c)
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     "race.info.update",
+		EntityType: "race_info",
+		Summary:    actorLabel(actor) + " updated race info: " + ri.Track + " (" + ri.Country + "), " + strconv.Itoa(ri.Laps) + " laps",
+		Metadata:   map[string]any{"country": ri.Country, "track": ri.Track, "track_id": ri.TrackID, "laps": ri.Laps, "next_race_date": ri.NextRaceDate},
+	})
 	c.Status(http.StatusOK)
 }
 
@@ -213,6 +221,17 @@ func (h *Handler) SaveRaceToHistory(c *gin.Context) {
 	}
 	go h.SendRaceEmail(input.Name, input.Country, input.Track, input.TotalLaps, results)
 
+	actor := audit.ActorFromContext(c)
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     "race_history.create",
+		EntityType: "race",
+		EntityID:   strconv.FormatInt(raceID, 10),
+		Summary:    actorLabel(actor) + " saved race #" + strconv.FormatInt(raceID, 10) + " (" + input.Name + ", " + strconv.Itoa(len(input.Results)) + " results)",
+		Metadata: map[string]any{
+			"name": input.Name, "race_date": input.RaceDate, "track": input.Track,
+			"race_type": input.RaceType, "total_laps": input.TotalLaps, "result_count": len(input.Results),
+		},
+	})
 	c.JSON(http.StatusOK, gin.H{"id": raceID})
 }
 
@@ -312,5 +331,12 @@ func (h *Handler) DeleteRaceHistory(c *gin.Context) {
 	}
 	h.S.DB.Exec("DELETE FROM race_results WHERE race_id = ?", id)
 	h.S.DB.Exec("DELETE FROM race_history WHERE id = ?", id)
+	actor := audit.ActorFromContext(c)
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     "race_history.delete",
+		EntityType: "race",
+		EntityID:   id,
+		Summary:    actorLabel(actor) + " deleted race history #" + id,
+	})
 	c.Status(http.StatusOK)
 }

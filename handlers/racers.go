@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"heat/audit"
 	"heat/models"
 )
 
@@ -53,8 +54,9 @@ func (h *Handler) UpdateRacer(c *gin.Context) {
 		return
 	}
 
+	action := "racer.update"
 	if r.ID == 0 {
-		err := h.S.Ent.Racer.Create().
+		created, err := h.S.Ent.Racer.Create().
 			SetName(r.Name).
 			SetProfilePicture(r.ProfilePicture).
 			SetCarColor(r.CarColor).
@@ -63,11 +65,13 @@ func (h *Handler) UpdateRacer(c *gin.Context) {
 			SetRank(r.Rank).
 			SetPosition(r.Position).
 			SetTeamID(r.TeamID).
-			Exec(c.Request.Context())
+			Save(c.Request.Context())
 		if err != nil {
 			internalError(c, err)
 			return
 		}
+		r.ID = created.ID
+		action = "racer.create"
 	} else {
 		err := h.S.Ent.Racer.UpdateOneID(r.ID).
 			SetName(r.Name).
@@ -85,6 +89,18 @@ func (h *Handler) UpdateRacer(c *gin.Context) {
 		}
 	}
 
+	actor := audit.ActorFromContext(c)
+	verb := "updated"
+	if action == "racer.create" {
+		verb = "created"
+	}
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     action,
+		EntityType: "racer",
+		EntityID:   strconv.Itoa(r.ID),
+		Summary:    actorLabel(actor) + " " + verb + " racer #" + strconv.Itoa(r.ID) + " (" + r.Name + ")",
+		Metadata:   map[string]any{"name": r.Name, "car_name": r.CarName, "team_id": r.TeamID, "points": r.Points, "rank": r.Rank},
+	})
 	h.S.BroadcastRacers()
 	c.Status(http.StatusOK)
 }
@@ -125,6 +141,17 @@ func (h *Handler) UpdateRacerRanks(c *gin.Context) {
 		return
 	}
 
+	actor := audit.ActorFromContext(c)
+	ids := make([]int, 0, len(updates))
+	for _, u := range updates {
+		ids = append(ids, u.ID)
+	}
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     "racer.ranks.update",
+		EntityType: "racer",
+		Summary:    actorLabel(actor) + " reordered ranks for " + strconv.Itoa(len(updates)) + " racers",
+		Metadata:   map[string]any{"count": len(updates), "racer_ids": ids},
+	})
 	h.S.BroadcastRacers()
 	c.Status(http.StatusOK)
 }
@@ -156,6 +183,13 @@ func (h *Handler) DeleteRacer(c *gin.Context) {
 		return
 	}
 
+	actor := audit.ActorFromContext(c)
+	audit.Log(c, h.S.DB, audit.Event{
+		Action:     "racer.delete",
+		EntityType: "racer",
+		EntityID:   strconv.Itoa(id),
+		Summary:    actorLabel(actor) + " deleted racer #" + strconv.Itoa(id),
+	})
 	h.S.BroadcastRacers()
 	c.Status(http.StatusOK)
 }

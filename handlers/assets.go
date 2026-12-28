@@ -17,6 +17,7 @@ import (
 	"github.com/gin-gonic/gin"
 	_ "golang.org/x/image/webp"
 
+	"heat/audit"
 	"heat/models"
 )
 
@@ -419,6 +420,7 @@ func (h *Handler) UploadAsset(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "failed to load asset"})
 		return
 	}
+	h.auditEvent(c, "asset.upload", "asset", strconv.FormatInt(id64, 10), actorLabel(audit.ActorFromContext(c))+" uploaded asset #"+strconv.FormatInt(id64, 10)+" ("+originalName+")", map[string]any{"asset_id": int(id64), "kind": kind, "original_name": originalName, "size_bytes": len(data), "extension_id": extensionID, "track_id": trackID})
 	c.JSON(http.StatusOK, assetUploadResponse{Asset: *asset})
 }
 
@@ -535,6 +537,7 @@ func (h *Handler) UpdateAsset(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "asset.update", "asset", strconv.Itoa(asset.ID), actorLabel(audit.ActorFromContext(c))+" updated asset #"+strconv.Itoa(asset.ID)+" ("+asset.Title+")", map[string]any{"asset_id": asset.ID, "title": asset.Title, "kind": asset.Kind, "extension_id": asset.ExtensionID, "track_id": asset.TrackID})
 	c.JSON(http.StatusOK, updated)
 }
 
@@ -568,6 +571,7 @@ func (h *Handler) DeleteAsset(c *gin.Context) {
 		return
 	}
 	h.removeAssetFiles(asset)
+	h.auditEvent(c, "asset.delete", "asset", strconv.Itoa(id), actorLabel(audit.ActorFromContext(c))+" deleted asset #"+strconv.Itoa(id)+" ("+asset.OriginalName+")", map[string]any{"asset_id": id, "original_name": asset.OriginalName})
 	c.Status(http.StatusOK)
 }
 

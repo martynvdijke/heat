@@ -17,6 +17,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"golang.org/x/image/draw"
 
+	"heat/audit"
 	"heat/models"
 )
 
@@ -153,6 +154,7 @@ func (h *Handler) HandleUpload(c *gin.Context) {
 		h.S.DB.Exec("UPDATE uploads SET thumbnail_url = ? WHERE hash = ?", thumbnailURL, hashStr)
 	}
 
+	h.auditEvent(c, "upload.image", "upload", hashStr, actorLabel(audit.ActorFromContext(c))+" uploaded image "+hashStr, map[string]any{"hash": hashStr, "size_bytes": len(data)})
 	c.JSON(http.StatusOK, gin.H{
 		"url":           url,
 		"resized_url":   url,

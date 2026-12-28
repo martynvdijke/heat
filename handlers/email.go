@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
+	"heat/audit"
 	"heat/models"
 )
 
@@ -64,6 +65,7 @@ func (h *Handler) SaveRacerEmail(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "racer_email.save", "racer", strconv.Itoa(e.RacerID), actorLabel(audit.ActorFromContext(c))+" saved email for racer #"+strconv.Itoa(e.RacerID), map[string]any{"racer_id": e.RacerID, "email": e.Email})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
@@ -115,6 +117,7 @@ func (h *Handler) SendRaceEmailManual(c *gin.Context) {
 	}
 
 	h.SendRaceEmail(raceName, country, track, totalLaps, results)
+	h.auditEvent(c, "email.race.send", "race", strconv.Itoa(raceID), actorLabel(audit.ActorFromContext(c))+" sent race results email for race #"+strconv.Itoa(raceID), map[string]any{"race_id": raceID, "race_name": raceName, "recipient_count": len(results)})
 	c.JSON(http.StatusOK, gin.H{"status": "email sending initiated"})
 }
 
@@ -307,6 +310,7 @@ func (h *Handler) TestNotification(c *gin.Context) {
 		}
 	}
 
+	h.auditEvent(c, "notification.test", "notification", "", actorLabel(audit.ActorFromContext(c))+" sent a test notification", map[string]any{"gotify": gotifyConfigured, "fcm": fcmConfigured})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 

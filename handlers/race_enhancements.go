@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"heat/app"
+	"heat/audit"
 	"heat/models"
 )
 
@@ -56,6 +57,7 @@ func (h *Handler) SetWeather(c *gin.Context) {
 			return
 		}
 	}
+	h.auditEvent(c, "weather.set", "weather", strconv.Itoa(w.ID), actorLabel(audit.ActorFromContext(c))+" set weather "+w.Condition+" for race "+strconv.Itoa(w.RaceID), map[string]any{"race_id": w.RaceID, "condition": w.Condition, "lap_start": w.LapStart, "lap_end": w.LapEnd})
 	app.TrySend(h.S, h.S.WeatherBroadcast, w)
 	// Auto-narrate the condition change on the commentary feed.
 	h.generateWeatherCommentary(w.RaceID, w.LapStart, w.Condition)
@@ -70,6 +72,7 @@ func (h *Handler) DeleteWeather(c *gin.Context) {
 		return
 	}
 	h.S.DB.Exec("DELETE FROM weather_conditions WHERE id = ?", id)
+	h.auditEvent(c, "weather.delete", "weather", strconv.Itoa(id), actorLabel(audit.ActorFromContext(c))+" deleted weather condition #"+strconv.Itoa(id), map[string]any{"weather_id": id})
 	c.Status(http.StatusOK)
 }
 
@@ -123,6 +126,7 @@ func (h *Handler) AddTurboLog(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "turbo_log.add", "racer", strconv.Itoa(tl.RacerID), actorLabel(audit.ActorFromContext(c))+" recorded turbo use for racer #"+strconv.Itoa(tl.RacerID), map[string]any{"racer_id": tl.RacerID, "race_id": tl.RaceID, "lap": tl.Lap, "times_used": tl.TimesUsed})
 	app.TrySend(h.S, h.S.GameMechanicsBroadcast, models.GameMechanicsUpdate{
 		Type: "turbo", RacerID: tl.RacerID, Action: "used",
 		Data: func() json.RawMessage {
@@ -141,6 +145,7 @@ func (h *Handler) DeleteTurboLog(c *gin.Context) {
 		return
 	}
 	h.S.DB.Exec("DELETE FROM turbo_logs WHERE id = ?", id)
+	h.auditEvent(c, "turbo_log.delete", "turbo_log", strconv.Itoa(id), actorLabel(audit.ActorFromContext(c))+" deleted turbo log #"+strconv.Itoa(id), map[string]any{"turbo_log_id": id})
 	c.Status(http.StatusOK)
 }
 
@@ -200,6 +205,7 @@ func (h *Handler) RecordLap(c *gin.Context) {
 	if standings, err := h.S.ComputeStandings(lr.RaceID); err == nil {
 		app.TrySend(h.S, h.S.StandingsBroadcast, standings)
 	}
+	h.auditEvent(c, "lap.record", "racer", strconv.Itoa(lr.RacerID), actorLabel(audit.ActorFromContext(c))+" recorded lap "+strconv.Itoa(lr.LapNumber)+" for racer #"+strconv.Itoa(lr.RacerID)+" (P"+strconv.Itoa(lr.Position)+")", map[string]any{"race_id": lr.RaceID, "racer_id": lr.RacerID, "lap": lr.LapNumber, "position": lr.Position})
 	c.Status(http.StatusOK)
 }
 
@@ -243,6 +249,7 @@ func (h *Handler) RecordLapBatch(c *gin.Context) {
 	if standings, err := h.S.ComputeStandings(req.RaceID); err == nil {
 		app.TrySend(h.S, h.S.StandingsBroadcast, standings)
 	}
+	h.auditEvent(c, "lap.record_batch", "race", strconv.Itoa(req.RaceID), actorLabel(audit.ActorFromContext(c))+" recorded lap "+strconv.Itoa(req.Lap)+" for "+strconv.Itoa(len(req.Records))+" racers", map[string]any{"race_id": req.RaceID, "lap": req.Lap, "count": len(req.Records)})
 	c.Status(http.StatusOK)
 }
 
@@ -252,6 +259,7 @@ func (h *Handler) DeleteLapRecords(c *gin.Context) {
 	if raceID > 0 {
 		h.S.DB.Exec("DELETE FROM lap_records WHERE race_id = ?", raceID)
 	}
+	h.auditEvent(c, "lap.delete_records", "race", strconv.Itoa(raceID), actorLabel(audit.ActorFromContext(c))+" cleared lap records for race "+strconv.Itoa(raceID), map[string]any{"race_id": raceID})
 	c.Status(http.StatusOK)
 }
 
@@ -334,6 +342,7 @@ func (h *Handler) RecordRacerSector(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "sector.record", "racer", strconv.Itoa(rs.RacerID), actorLabel(audit.ActorFromContext(c))+" recorded sector "+strconv.Itoa(rs.SectorID)+" for racer #"+strconv.Itoa(rs.RacerID), map[string]any{"race_id": rs.RaceID, "racer_id": rs.RacerID, "sector_id": rs.SectorID, "lap": rs.Lap})
 	c.Status(http.StatusOK)
 }
 
@@ -373,6 +382,7 @@ func (h *Handler) AddRaceEvent(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	h.auditEvent(c, "race_event.add", "race", strconv.Itoa(e.RaceID), actorLabel(audit.ActorFromContext(c))+" added race event "+e.EventType+" on lap "+strconv.Itoa(e.Lap), map[string]any{"race_id": e.RaceID, "lap": e.Lap, "event_type": e.EventType, "racer_id": e.RacerID})
 	// Auto-narrate the event on the commentary feed.
 	h.generateCommentary(e.RaceID, e.Lap, e.EventType, e.RacerID, e.RacerID2)
 	c.Status(http.StatusOK)
@@ -386,6 +396,7 @@ func (h *Handler) DeleteRaceEvent(c *gin.Context) {
 		return
 	}
 	h.S.DB.Exec("DELETE FROM race_events WHERE id = ?", id)
+	h.auditEvent(c, "race_event.delete", "race_event", strconv.Itoa(id), actorLabel(audit.ActorFromContext(c))+" deleted race event #"+strconv.Itoa(id), map[string]any{"race_event_id": id})
 	c.Status(http.StatusOK)
 }
 
@@ -439,7 +450,7 @@ func (h *Handler) SetAIDifficulty(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
-
+	h.auditEvent(c, "settings.ai_difficulty.update", "ai_settings", "1", actorLabel(audit.ActorFromContext(c))+" updated AI difficulty", map[string]any{"difficulty": req.Difficulty, "aggression": req.Aggression, "error_rate": req.ErrorRate, "consistency": req.Consistency})
 	c.Status(http.StatusOK)
 }
 
@@ -452,6 +463,7 @@ func (h *Handler) PlaySound(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	h.auditEvent(c, "sound.play", "sound", "", actorLabel(audit.ActorFromContext(c))+" played sound "+req.Sound, map[string]any{"sound": req.Sound})
 	app.TrySend(h.S, h.S.SoundBroadcast, models.SoundCommand{Type: "sound", Sound: req.Sound})
 	c.Status(http.StatusOK)
 }
