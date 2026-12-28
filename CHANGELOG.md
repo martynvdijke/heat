@@ -1,3 +1,10 @@
+# [1.88.0](https://github.com/martynvdijke/heat/compare/v1.87.0...v1.88.0) (2026-12-28)
+
+
+### Features
+
+* **mobile:** save camera snapshots to the device gallery ([#177](https://github.com/martynvdijke/heat/issues/177)) ([2797979](https://github.com/martynvdijke/heat/commit/2797979f3dc5cb16db9e41cb9569d413eafa9bcc))
+
 # [1.87.0](https://github.com/martynvdijke/heat/compare/v1.86.3...v1.87.0) (2026-12-28)
 
 
