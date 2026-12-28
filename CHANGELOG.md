@@ -1,3 +1,10 @@
+# [1.87.0](https://github.com/martynvdijke/heat/compare/v1.86.3...v1.87.0) (2026-12-28)
+
+
+### Features
+
+* add account and operation audit logging ([#176](https://github.com/martynvdijke/heat/issues/176)) ([5107daf](https://github.com/martynvdijke/heat/commit/5107dafafbad7eaa885bbee53c4439eca09db5c5))
+
 ## [1.86.3](https://github.com/martynvdijke/heat/compare/v1.86.2...v1.86.3) (2026-12-26)
 
 
