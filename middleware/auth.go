@@ -48,12 +48,13 @@ func AuthMiddleware(s *app.Server) gin.HandlerFunc {
 	}
 }
 
-// DeviceAuthMiddleware authenticates a mobile push-device registration. The
-// mobile app lets both race directors (admin session) and racers/players
-// (racer session or X-Player-Token) sign in, and either may register a device.
-// When the credential resolves to a racer, racer_id is put on the context so
-// the token can be attributed.
-func DeviceAuthMiddleware(s *app.Server) gin.HandlerFunc {
+// AdminOrPlayerAuthMiddleware authenticates either a race director (admin
+// session cookie) or a racer/player (racer website session cookie or the
+// X-Player-Token issued to the mobile app). When the credential resolves to a
+// racer, racer_id is put on the context so the action can be attributed. It is
+// used by endpoints the mobile app calls in either sign-in mode, such as
+// creating a round snapshot.
+func AdminOrPlayerAuthMiddleware(s *app.Server) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Admin session cookie (race director).
 		for _, cookie := range c.Request.Cookies() {
@@ -96,4 +97,11 @@ func DeviceAuthMiddleware(s *app.Server) gin.HandlerFunc {
 
 		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
 	}
+}
+
+// DeviceAuthMiddleware authenticates a mobile push-device registration. The
+// mobile app lets both race directors (admin session) and racers/players
+// (racer session or X-Player-Token) sign in, and either may register a device.
+func DeviceAuthMiddleware(s *app.Server) gin.HandlerFunc {
+	return AdminOrPlayerAuthMiddleware(s)
 }
