@@ -1,3 +1,10 @@
+## [1.88.3](https://github.com/martynvdijke/heat/compare/v1.88.2...v1.88.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* **rounds:** require auth for round snapshot create and delete ([2705f0e](https://github.com/martynvdijke/heat/commit/2705f0e098b531dd9702264c15eabc677c4de314))
+
 ## [1.88.2](https://github.com/martynvdijke/heat/compare/v1.88.1...v1.88.2) (2026-12-30)
 
 ## [1.88.1](https://github.com/martynvdijke/heat/compare/v1.88.0...v1.88.1) (2026-12-29)
